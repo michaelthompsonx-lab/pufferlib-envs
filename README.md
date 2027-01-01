@@ -13,6 +13,8 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Baba Is You / Sokoban](ocean/baba/)** | **12** rule-rewriting puzzles + `"all"` multi-task | 13/13 GPU vs CPU bit-exact + rule unit tests | **50.2M–65.0M** | **10.1M–10.3M steady / 14.6M peak** (`N=16384`) |
 | **[SMACv2 (SC2 Micro)](ocean/smac/)** | **6** scenarios (`terran/protoss/zerg_5v5`, `mmm`, `8m_vs_9m`, `terran_10v10`) + `"all"` | 7/7 GPU vs CPU parity (`max_rew=0`, `max_obs<4e-6`) | **101.2M–109.6M** | **10.2M–10.4M steady / 14.2M peak** (`N=16384`) |
 | **[Flatland (Railways)](ocean/flatland/)** | **4** scenarios (`small_5`, `medium_8`, `dense_12`, `malfunction_8`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **84.7M–98.3M** | **10.1M–10.6M** (`N=16384`) |
+| **[Overcooked-AI](ocean/overcooked/)** | **5** classic NeurIPS layouts + `"all"` multi-task | 6/6 GPU vs CPU bit-exact (`errors=0`) | **188.0M–201.3M** | **11.2M–11.9M** (`N=16384`) |
+| **[DeepCubeA / Cayley Puzzles](ocean/deepcube/)** | **4** tasks (`cube3`, `cube3_hard`, `puzzle15`, `lightsout`) + `"all"` | 5/5 GPU vs CPU bit-exact + exact Rubik's group-theory proofs | **112.3M–191.3M** | **10.7M–10.8M** (`N=16384`) |
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -102,4 +104,29 @@ Pure-C / CUDA Flatland railway routing engine (`sizeof(CFlatlandState) = 736 byt
 cp -r ocean/flatland /path/to/PufferLib/ocean/ && cp config/flatland.ini /path/to/PufferLib/config/
 bash build.sh flatland puffer_flatland_gpu --cu
 ./puffer_flatland_gpu.gpu train --env.scenario=malfunction_8 --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 8. Overcooked-AI — 2-Chef Cooperative Kitchen (`ocean/overcooked/`)
+
+Pure-C / CUDA Overcooked-AI engine (`sizeof(COvercookedState) = 144 bytes`) implementing decentralized 2-chef CTDE parameter-sharing coordination, counter item hand-offs, 3-onion 20-tick soup pots, dish plating, and delivery across all **5 classic NeurIPS layouts + `"all"`**: `cramped_room`, `asymmetric_advantages`, `coordination_ring`, `forced_coordination`, `counter_circuit`.
+
+```bash
+cp -r ocean/overcooked /path/to/PufferLib/ocean/ && cp config/overcooked.ini /path/to/PufferLib/config/
+bash build.sh overcooked puffer_overcooked_gpu --cu
+./puffer_overcooked_gpu.gpu train --env.layout=cramped_room --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 9. DeepCubeA / Cayley Group Puzzles (`ocean/deepcube/`)
+
+Pure-C / CUDA Cayley group combinatorial puzzle suite (`sizeof(CDeepCubeState) = 112 bytes`) featuring exact Kociemba/Singmaster 3×3×3 Rubik's Cube half-turn metric algebra (verified $M^4=I$, $(RUR'U')^6=I$, $(RU)^{105}=I$, $(FL)^{105}=I$, $(DB)^{105}=I$), auto-curriculum reverse-walk scrambles (100% guaranteed solvable), exact GPU legal action masking (`PUF_ENV_ACTION_MASK`), 15-Puzzle, and 4×4 LightsOut GF(2):
+- **4 Tasks + `"all"`**: `cube3`, `cube3_hard` (26-move deep scrambles), `puzzle15`, `lightsout`.
+
+```bash
+cp -r ocean/deepcube /path/to/PufferLib/ocean/ && cp config/deepcube.ini /path/to/PufferLib/config/
+bash build.sh deepcube puffer_deepcube_gpu --cu
+./puffer_deepcube_gpu.gpu train --env.task=cube3 --vec.total_agents=16384 --train.horizon=32
 ```
