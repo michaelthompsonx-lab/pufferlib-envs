@@ -1,0 +1,12 @@
+diff --git a/src/pufferl.cu b/src/pufferl.cu
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -2135,6 +2135,9 @@ static void env_setup(PuffeRL* p, VecEnv* vec, Dict* vk, Dict* ek) {
+ #ifdef PUF_CRITIC_OBS_SIZE
+         puf_bind_critic(p->env.critic_obs.data);
+ #endif
++#ifdef PUF_ENV_ACTION_MASK
++        puf_bind_action_mask(p->env.action_mask.data);
++#endif
+         cudaMalloc((void**)&vec->log_scratch, sizeof(Log));
+         cudaMemset(vec->log_scratch, 0, sizeof(Log));
