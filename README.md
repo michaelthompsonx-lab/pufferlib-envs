@@ -25,6 +25,7 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[NES & Game Boy Retro (Native)](ocean/retro/)** | **4** zero-ROM classics (`mario`, `tetris`, `zelda`, `pokemon`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **73.1M–88.6M** | **11.0M–11.2M** (`N=16384`) |
 | **[Hardware NES Emulator (6502 + 2C02)](ocean/nes/)** | Real `.nes` ROMs (Mappers 0–4) + built-in 6502 ROM (`smb`, `zelda`, `tetris`, `generic`) | 6502 ALU/JMP/Mapper unit tests + GPU vs CPU byte-exact (`errors=0`) | **2.99M** (11.97M NES FPS) | **4.1M** (16.4M NES FPS, `N=16384`) |
 | **[Hardware Game Boy Emulator (SM83)](ocean/gb/)** | Real `.gb` ROMs (MBC0/1/2/3/5) + built-in SM83 ROM (`pokemon_red`, `gb_tetris`, `mario_land`, `generic`) | SM83 DAA/0xCB/Timer/MBC3 unit tests + GPU vs CPU byte-exact (`errors=0`) | **4.71M** (18.84M GB FPS) | **2.9M steady / 3.2M peak** (11.6M–12.8M GB FPS, `N=8192`) |
+| **[Factorio Logistics (FLE)](ocean/factory/)** | **4** automation scenarios (`iron_smelting`, `gear_automation`, `green_science`, `rocket_part`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) + automated chain test | **42.4M–44.9M** (180M sim ticks/s) | **4.1M–6.4M steady / 9.4M peak** (`N=16384`, 87.6% win rate in 3.8s!) |
 
 > **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, and `gb` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83) from real user-supplied `.bin`/`.nes`/`.gb` ROMs (with built-in original assembled test ROMs for `nes` and `gb` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 16 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
 
@@ -277,4 +278,17 @@ bash build.sh gb puffer_gb_gpu --cu
 ./puffer_gb_gpu.gpu train --vec.total_agents=8192 --train.horizon=32
 # Or any real external .gb ROM (not included):
 GB_ROM_PATH=/path/to/pokemon_red.gb ./puffer_gb_gpu.gpu train --env.profile=pokemon_red --vec.total_agents=8192
+```
+
+---
+
+## 20. Factorio Logistics Automation — FLE (`ocean/factory/`)
+
+Pure-C / CUDA Factorio grid automation engine (`sizeof(CFactState) = 512 bytes`, 100-bit occupied-entity bitboard with PTX `ctz64`) simulating electric/burner mining drills, furnaces (iron/copper/steel), assembling machines (gears, copper cables, electronic circuits, Red & Green Science packs), behind-to-front inserters, collision-free transport belts, coal-fueled power networks, and exact GPU legal action masking (`PUF_ENV_ACTION_MASK`):
+- **4 Scenarios + `"all"`**: `iron_smelting`, `gear_automation`, `green_science`, `rocket_part`.
+
+```bash
+cp -r ocean/factory /path/to/PufferLib/ocean/ && cp config/factory.ini /path/to/PufferLib/config/
+bash build.sh factory puffer_factory_gpu --cu
+./puffer_factory_gpu.gpu train --env.scenario=green_science --vec.total_agents=16384 --train.horizon=32
 ```
