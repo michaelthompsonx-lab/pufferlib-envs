@@ -15,6 +15,10 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Flatland (Railways)](ocean/flatland/)** | **4** scenarios (`small_5`, `medium_8`, `dense_12`, `malfunction_8`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **84.7M–98.3M** | **10.1M–10.6M** (`N=16384`) |
 | **[Overcooked-AI](ocean/overcooked/)** | **5** classic NeurIPS layouts + `"all"` multi-task | 6/6 GPU vs CPU bit-exact (`errors=0`) | **188.0M–201.3M** | **11.2M–11.9M** (`N=16384`) |
 | **[DeepCubeA / Cayley Puzzles](ocean/deepcube/)** | **4** tasks (`cube3`, `cube3_hard`, `puzzle15`, `lightsout`) + `"all"` | 5/5 GPU vs CPU bit-exact + exact Rubik's group-theory proofs | **112.3M–191.3M** | **10.7M–10.8M** (`N=16384`) |
+| **[DeepMind Melting Pot](ocean/meltingpot/)** | **4** social dilemmas (`cleanup`, `harvest`, `commons`, `territory`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **62.6M–75.6M** | **10.3M–10.5M** (`N=16384`) |
+| **[Dota 2 1v1 Solo Mid](ocean/dota1v1/)** | **4** Shadow Fiend scenarios (`sf_easy`, `sf_standard`, `sf_hard`, `sf_lasthit`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **70.1M–76.7M** | **10.1M** (`N=16384`) |
+| **[DeckBuilders (Balatro & Slay the Spire)](ocean/deckbuilder/)** | **4** roguelike modes (`balatro`, `balatro_hard`, `sts_ironclad`, `sts_boss`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **69.6M–78.8M** | **9.7M–9.9M** (`N=16384`) |
+| **[Highway-Env / MetaDrive](ocean/highway/)** | **5** driving scenarios (`highway`, `merge`, `roundabout`, `intersection`, `racetrack`) + `"all"` | 6/6 GPU vs CPU FP32 parity (`max_rew<2e-8`, `max_obs<2e-5`) | **78.5M–89.5M** | **10.5M–10.6M** (`N=16384`, 2D continuous) |
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -129,4 +133,54 @@ Pure-C / CUDA Cayley group combinatorial puzzle suite (`sizeof(CDeepCubeState) =
 cp -r ocean/deepcube /path/to/PufferLib/ocean/ && cp config/deepcube.ini /path/to/PufferLib/config/
 bash build.sh deepcube puffer_deepcube_gpu --cu
 ./puffer_deepcube_gpu.gpu train --env.task=cube3 --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 10. DeepMind Melting Pot Social Dilemmas (`ocean/meltingpot/`)
+
+Pure-C / CUDA Melting Pot engine (`sizeof(CMeltingPotState) = 288 bytes`) with 4 mixed-motive substrates (`cleanup`, `harvest`, `commons`, `territory` + `"all"`), heterogeneous background populations (Cooperators, Free-Riders, Reciprocators), density-dependent apple regrowth, river pollution dynamics, and clean/claim/zap beams.
+
+```bash
+cp -r ocean/meltingpot /path/to/PufferLib/ocean/ && cp config/meltingpot.ini /path/to/PufferLib/config/
+bash build.sh meltingpot puffer_meltingpot_gpu --cu
+./puffer_meltingpot_gpu.gpu train --env.scenario=cleanup --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 11. Dota 2 1v1 Solo Mid — OpenAI Five Shadow Fiend Mirror (`ocean/dota1v1/`)
+
+Pure-C / CUDA integer fixed-point Shadow Fiend 1v1 Solo Mid engine (`sizeof(CDota1v1State) = 400 bytes`) featuring Necromastery souls (0..20, +2 dmg/soul), Shadowraze Q/W/E (200/450/700 range, 250 AoE, +50 stacking bonus dmg), Requiem of Souls, 3-melee + 1-ranged creep waves with last-hitting & denying, Tier-1 tower aggro, river high-ground 25% miss chance, power runes, and exact GPU legal action masking: `sf_easy`, `sf_standard`, `sf_hard`, `sf_lasthit` + `"all"`.
+
+```bash
+cp -r ocean/dota1v1 /path/to/PufferLib/ocean/ && cp config/dota1v1.ini /path/to/PufferLib/config/
+bash build.sh dota1v1 puffer_dota1v1_gpu --cu
+./puffer_dota1v1_gpu.gpu train --env.scenario=sf_standard --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 12. Balatro & Slay the Spire Deckbuilding Roguelikes (`ocean/deckbuilder/`)
+
+Pure-C / CUDA deckbuilding roguelike suite (`sizeof(CDeckBuilderState) = 240 bytes`) with exact GPU legal action masking (`PUF_ENV_ACTION_MASK`):
+- **Balatro (`balatro`, `balatro_hard`)**: PTX bitmask 1..5-card poker evaluator, Chips × Mult scoring, 16 Balatro Jokers (flat mult, suit mult, chips, scaling Green, multiplicative `x1.5`/`x2`/`x3`), Planet hand levels, and Shop economy across Antes 1..8.
+- **Slay the Spire (`sts_ironclad`, `sts_boss`)**: Ironclad draw/hand/discard/exhaust loop, 16 authentic cards, Block/Strength/Vulnerable/Weak/Metallicize/Demon Form, telegraphed enemy intents, post-combat 3-card drafts, and Rest Sites.
+
+```bash
+cp -r ocean/deckbuilder /path/to/PufferLib/ocean/ && cp config/deckbuilder.ini /path/to/PufferLib/config/
+bash build.sh deckbuilder puffer_deckbuilder_gpu --cu
+./puffer_deckbuilder_gpu.gpu train --env.task=sts_ironclad --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 13. Highway-Env / MetaDrive Autonomous Driving (`ocean/highway/`)
+
+Pure-C / CUDA 2D continuous kinematic bicycle driving suite (`sizeof(CHighwayState) = 352 bytes`, 2-dim continuous steering + throttle/brake) with Treiber IDM car-following NPC traffic, exact 2-disc oriented collision detection, 32-ray 360° analytical lidar, 8 nearest NPC kinematics, and 5 route waypoints across **5 scenarios + `"all"`**: `highway`, `merge`, `roundabout`, `intersection`, `racetrack`.
+
+```bash
+cp -r ocean/highway /path/to/PufferLib/ocean/ && cp config/highway.ini /path/to/PufferLib/config/
+bash build.sh highway puffer_highway_gpu --cu
+./puffer_highway_gpu.gpu train --env.scenario=highway --vec.total_agents=16384 --train.horizon=32
 ```
