@@ -44,8 +44,12 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[K8s GPU DAG & Datacenter Thermal](ocean/k8s/)** | **4** workloads (`gpu_dag`, `thermal_dc`, `slo_burst`, `carbon_aware`) + `"all"` | DAG precedence mask + ECO/TURBO thermal/PUE physics + 5/5 byte-exact (`errors=0`) | **67.2M–69.0M** | **10.1M** (`N=16384`, 36-action masked, 100% win) |
 | **[De Novo Molecular Graph (Chem)](ocean/chem/)** | **4** drug tasks (`qed_drug`, `logp_opt`, `tpsa_target`, `scaffold_match`) + `"all"` | Fluorobenzene 6-ring/aromatic + 50-ep valency invariant + 5/5 byte-exact (`errors=0`) | **63.7M–64.1M** | **7.4M** (`N=16384`, 32-action masked) |
 | **[Hardware Sega Genesis Emulator (68000)](ocean/genesis/)** | Real `.md`/`.bin`/`.gen` ROMs (up to 4 MB) + built-in 68K ROM (`sonic1`, `sonic2`, `streets_of_rage`, `generic`) | MC68000 MULU/DIVU/DBRA/MOVEM + VDP VRAM + Level-6 VBlank IRQ + byte-exact (`errors=0`) | **3.30M** (13.21M Genesis FPS) | **3.5M** (14.0M Genesis FPS, `N=4096`, 96.6% win) |
+| **[Riichi Mahjong (4-Player / MJX)](ocean/mahjong/)** | **4** modes (`riichi_4p`, `chinitsu_flush`, `speed_tenpai`, `defense_riichi`) + `"all"` | Exact 34-tile Shanten/Agari + Yaku/Dora/Furiten unit tests + 5/5 byte-exact (`errors=0`) | **0.68M–4.78M** | **3.9M** (`N=16384`, 42-action masked) |
+| **[Multi-Echelon Supply Chain (OR-Gym)](ocean/supply/)** | **4** chains (`beer_game`, `perishable_cold`, `disruption_net`, `seasonal_surge`) + `"all"` | Beer Game base-stock 100% fill (`$3356.58`) + FIFO spoilage + 5/5 byte-exact (`errors=0`) | **116.4M–137.8M** | **8.9M** (`N=16384`, 28-action masked, 57.7% win) |
+| **[Tokamak Fusion Plasma Control](ocean/tokamak/)** | **4** plasmas (`vde_stabilize`, `shape_track`, `droplet_divertor`, `elm_mitigate`) + `"all"` | Open-loop VDE disruption + PD 200/200 win + 5/5 FP32 parity (`max_rew<=6e-8`) | **159.8M–173.6M** | **10.9M** (`N=16384`, 8D continuous) |
+| **[Hardware Sega Master System / GG (Z80)](ocean/sms/)** | Real `.sms`/`.gg` ROMs (up to 1 MB, Sega Mapper) + built-in Z80 ROM (`alex_kidd`, `sonic_sms`, `phantasy_star`, `generic`) | Z80 `DJNZ`/`EXX`/`LDIR` + 315-5124 VDP + IRQ + 64-console byte-exact (`errors=0`) | **5.13M** (20.54M SMS FPS) | **5.8M** (23.2M SMS FPS, `N=8192`, 94.3% win) |
 
-> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, `snes`, and `genesis` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816, Motorola 68000) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc`/`.md`/`.gen` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, `snes`, and `genesis` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 32 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
+> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, `snes`, `genesis`, and `sms` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816, Motorola 68000, Zilog Z80) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc`/`.md`/`.gen`/`.sms`/`.gg` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, `snes`, `genesis`, and `sms` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 35 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -538,4 +542,55 @@ True hardware-accurate pure-C / CUDA Sega Genesis / Mega Drive emulator (`sizeof
 cp -r ocean/genesis /path/to/PufferLib/ocean/ && cp config/genesis.ini /path/to/PufferLib/config/
 bash build.sh genesis puffer_genesis_gpu --cu
 ./puffer_genesis_gpu.gpu train --vec.total_agents=4096 --train.horizon=32
+```
+
+---
+
+## 39. 4-Player Japanese Riichi Mahjong — MJX-Style (`ocean/mahjong/`)
+
+Pure-C / CUDA 4-player Japanese Riichi Mahjong engine (`sizeof(CMjState) = 416 bytes`) over the full 136-tile / 34-type deck (`Manzu/Pinzu/Souzu/Winds/Dragons`, 14-tile dead wall, Dora indicator) featuring an exact non-recursive iterative Shanten/Agari evaluator (Standard 4-Mentsu + 1-Pair, Chiitoitsu 7-Pairs, and Kokushi Musou 13-Orphans Yakuman), authentic Yaku & Dora han scoring (`Riichi`, `Menzen Tsumo`, `Pinfu`, `Tanyao`, `Yakuhai`, `Toitoi`, `Honitsu`, `Chinitsu`, `Chiitoitsu`, `Kokushi`), Furiten tracking, Pon/Chi/Riichi/Tsumo/Ron calls, and exact 42-action GPU legal action masking (`PUF_ENV_ACTION_MASK`): `riichi_4p`, `chinitsu_flush`, `speed_tenpai`, `defense_riichi` + `"all"`.
+
+```bash
+cp -r ocean/mahjong /path/to/PufferLib/ocean/ && cp config/mahjong.ini /path/to/PufferLib/config/
+bash build.sh mahjong puffer_mahjong_gpu --cu
+./puffer_mahjong_gpu.gpu train --env.scenario=riichi_4p --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 40. Multi-Echelon Supply Chain — OR-Gym / MIT Beer Game (`ocean/supply/`)
+
+Pure-C / CUDA 4-echelon supply chain simulator (`sizeof(CSupState) = 144 bytes`: Retailer → Wholesaler → Distributor → Factory) with stochastic multi-period lead-time pipelines, FIFO 3-bucket perishable inventory aging & spoilage, port/supplier disruptions, bullwhip variance penalties, dynamic pricing, expedited air freight, lateral transshipment, and exact 28-action GPU legal action masking: `beer_game`, `perishable_cold`, `disruption_net`, `seasonal_surge` + `"all"`.
+
+```bash
+cp -r ocean/supply /path/to/PufferLib/ocean/ && cp config/supply.ini /path/to/PufferLib/config/
+bash build.sh supply puffer_supply_gpu --cu
+./puffer_supply_gpu.gpu train --env.scenario=beer_game --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 41. Tokamak Magnetic Confinement Fusion Plasma Control (`ocean/tokamak/`)
+
+Pure-C / CUDA continuous 8-actuator magnetic plasma confinement simulator (`sizeof(CTokState) = 160 bytes`, inspired by DeepMind's TCV plasma control) coupling 8 poloidal-field (PF) coil circuits (`L/R` inductive dynamics) to a destabilizing Vertical Displacement Event (VDE) unstable mode, radial position, elongation $\kappa$, triangularity $\delta$, plasma current $I_p$, edge-localized mode (ELM) pedestal pressure buildup, and first-wall disruption boundaries (`96` obs, `8D` continuous actions): `vde_stabilize`, `shape_track`, `droplet_divertor`, `elm_mitigate` + `"all"`.
+
+```bash
+cp -r ocean/tokamak /path/to/PufferLib/ocean/ && cp config/tokamak.ini /path/to/PufferLib/config/
+bash build.sh tokamak puffer_tokamak_gpu --cu
+./puffer_tokamak_gpu.gpu train --env.scenario=vde_stabilize --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 42. Hardware Sega Master System / Game Gear Emulator — Zilog Z80 (`ocean/sms/`)
+
+True hardware-accurate pure-C / CUDA Sega Master System & Game Gear emulator (`sizeof(CSmsState) = 24,704 bytes`, shared read-only up to **1 MB** `CSmsRom` uploaded once to GPU global memory across all parallel consoles) executing genuine Zilog Z80 machine code:
+- **CPU**: Complete **Zilog Z80** (`AF/BC/DE/HL`, shadow `AF'/BC'/DE'/HL'`, `IX`/`IY` indexed `DD`/`FD`/`DD CB`/`FD CB`, `CB` bit/rotate ops, `ED` block ops `LDIR`/`LDDR`/`CPIR`/`INIR`/`OTIR`, `DJNZ`, `EXX`, `IM 0/1/2`, `HALT` fast-forward to next frame/line IRQ).
+- **Hardware & VDP**: 8 KB Main RAM, 16 KB VDP VRAM, 32 B CRAM (64 B Game Gear), 315-5124 VDP registers & status/line-counter IRQs, Sega Mapper 3-slot 16 KB ROM bank switching (`$FFFD-$FFFF`) + 16 KB Cart SRAM, active-low 2-player I/O ports (`$DC`/`$DD`) & Game Gear Start port (`$00`).
+- **Zero-ROM Out-of-the-Box**: Ships an original built-in assembled Z80 cartridge (real Z80 boot + `$0038` IM 1 VBlank ISR + VDP VRAM tile updates + speedrun loop), plus external `.sms`/`.gg` ROM loader (`--env.rom=/path/to/game.sms` or `SMS_ROM_PATH`) and RAM-watch profiles (`alex_kidd`, `sonic_sms`, `phantasy_star`, `generic`).
+
+```bash
+cp -r ocean/sms /path/to/PufferLib/ocean/ && cp config/sms.ini /path/to/PufferLib/config/
+bash build.sh sms puffer_sms_gpu --cu
+./puffer_sms_gpu.gpu train --vec.total_agents=8192 --train.horizon=32
 ```
