@@ -26,8 +26,16 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Hardware NES Emulator (6502 + 2C02)](ocean/nes/)** | Real `.nes` ROMs (Mappers 0–4) + built-in 6502 ROM (`smb`, `zelda`, `tetris`, `generic`) | 6502 ALU/JMP/Mapper unit tests + GPU vs CPU byte-exact (`errors=0`) | **2.99M** (11.97M NES FPS) | **4.1M** (16.4M NES FPS, `N=16384`) |
 | **[Hardware Game Boy Emulator (SM83)](ocean/gb/)** | Real `.gb` ROMs (MBC0/1/2/3/5) + built-in SM83 ROM (`pokemon_red`, `gb_tetris`, `mario_land`, `generic`) | SM83 DAA/0xCB/Timer/MBC3 unit tests + GPU vs CPU byte-exact (`errors=0`) | **4.71M** (18.84M GB FPS) | **2.9M steady / 3.2M peak** (11.6M–12.8M GB FPS, `N=8192`) |
 | **[Factorio Logistics (FLE)](ocean/factory/)** | **4** automation scenarios (`iron_smelting`, `gear_automation`, `green_science`, `rocket_part`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) + automated chain test | **42.4M–44.9M** (180M sim ticks/s) | **4.1M–6.4M steady / 9.4M peak** (`N=16384`, 87.6% win rate in 3.8s!) |
+| **[Pokemon Showdown 6v6 / VGC](ocean/showdown/)** | **4** formats (`ou_6v6`, `vgc_4v4`, `random_battle`, `qwilfish_cup`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) + 18×18 type chart | **59.0M–70.3M** | **10.3M** (`N=16384`) |
+| **[Grid2Op IEEE-14 Power Grid](ocean/grid2op/)** | **4** L2RPN grids (`ieee14_base`, `ieee14_n1`, `ieee14_renewable`, `ieee14_cascade`) + `"all"` | KCL `<1.4e-5 MW` + 5/5 FP32 parity (`max_rew=0`, `max_obs<1.2e-6`) | **34.4M–39.5M** | **8.8M** (`N=16384`) |
+| **[AlphaChip VLSI Placement](ocean/chip/)** | **4** netlists (`tpu_small`, `soc_dense`, `memory_ring`, `clock_tree`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) | **63.7M–78.6M** | **8.6M** (`N=16384`, 36-action masked) |
+| **[CybORG / CAGE-2 Cyber Defense](ocean/cyber/)** | **4** scenarios (`bline`, `meander`, `enterprise_hard`, `zero_day`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) | **116.8M–128.3M** | **4.8M** (`N=16384`, 28-action masked) |
+| **[Limit Order Book / ABIDES Trading](ocean/lob/)** | **4** market regimes (`market_making`, `optimal_exec`, `flash_crash`, `multi_regime`) + `"all"` | 5/5 GPU vs CPU FP32 parity (`max_rew<1.6e-4`, `max_obs<2.3e-5`) | **112.0M–116.9M** | **11.8M** (`N=16384`) |
+| **[Surface-Code QEC (`d=5`/`d=6`)](ocean/qec/)** | **4** decoders (`surface_d5`, `surface_d6`, `biased_noise`, `multi_round`) + `"all"` | Stabilizer/homology proof + 5/5 byte-exact (`errors=0`) | **115.2M–137.4M** | **8.8M** (`N=16384`, 37-action masked) |
+| **[Settlers of Catan (Catanatron)](ocean/catan/)** | **4** modes (`standard_2p`, `standard_4p`, `fast_cities`, `rich_ports`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) | **62.5M–80.7M** | **9.8M** (`N=16384`, 36-action masked) |
+| **[Bio Folding & Eterna RNA Design](ocean/bio/)** | **4** bio tasks (`hp2d_fold`, `hp3d_fold`, `rna_hairpin`, `rna_multi`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) | **76.7M–97.7M** | **9.6M** (`N=16384`, 6-action masked) |
 
-> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, and `gb` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83) from real user-supplied `.bin`/`.nes`/`.gb` ROMs (with built-in original assembled test ROMs for `nes` and `gb` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 16 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
+> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, and `gb` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83) from real user-supplied `.bin`/`.nes`/`.gb` ROMs (with built-in original assembled test ROMs for `nes` and `gb` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 25 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -291,4 +299,102 @@ Pure-C / CUDA Factorio grid automation engine (`sizeof(CFactState) = 512 bytes`,
 cp -r ocean/factory /path/to/PufferLib/ocean/ && cp config/factory.ini /path/to/PufferLib/config/
 bash build.sh factory puffer_factory_gpu --cu
 ./puffer_factory_gpu.gpu train --env.scenario=green_science --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 21. Pokemon Showdown Competitive 6v6 / VGC (`ocean/showdown/`)
+
+Pure-C / CUDA competitive Pokemon Showdown battle engine (`sizeof(CSdState) = 288 bytes`) implementing the exact Lv. 100 damage formula, full 18×18 type chart, STAB & Terastallization, Stealth Rock & Spikes hazards, weather, Burn/Paralysis/Toxic status, stat stages, switching/pivots (U-turn/Volt Switch), abilities (Intimidate, Flash Fire, Regenerator, Drizzle, Sand Stream), items (Leftovers, Life Orb, Focus Sash, Heavy-Duty Boots, Choice Scarf), competitive opponent AI, and exact GPU legal action masking (`PUF_ENV_ACTION_MASK`): `ou_6v6`, `vgc_4v4`, `random_battle`, `qwilfish_cup` + `"all"`.
+
+```bash
+cp -r ocean/showdown /path/to/PufferLib/ocean/ && cp config/showdown.ini /path/to/PufferLib/config/
+bash build.sh showdown puffer_showdown_gpu --cu
+./puffer_showdown_gpu.gpu train --env.scenario=ou_6v6 --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 22. Grid2Op IEEE-14 Power Grid Control — NeurIPS L2RPN (`ocean/grid2op/`)
+
+Pure-C / CUDA IEEE 14-bus, 20-line transmission grid simulator (`sizeof(CG2oState) = 336 bytes`) solving exact 13×13 DC Power Flow (`B * theta = P_inj`, Kirchhoff KCL residual `< 1.4e-5 MW`) on every topology change, with 3-tick thermal overload timers, cascading line trips, blackout/islanding detection, line reconnection cooldowns, generator redispatch, substation bus-splitting, and exact GPU legal action masking: `ieee14_base`, `ieee14_n1`, `ieee14_renewable`, `ieee14_cascade` + `"all"`.
+
+```bash
+cp -r ocean/grid2op /path/to/PufferLib/ocean/ && cp config/grid2op.ini /path/to/PufferLib/config/
+bash build.sh grid2op puffer_grid2op_gpu --cu
+./puffer_grid2op_gpu.gpu train --env.scenario=ieee14_n1 --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 23. AlphaChip VLSI Macro Placement (`ocean/chip/`)
+
+Pure-C / CUDA sequential VLSI macro placement engine (`sizeof(CChipState) = 336 bytes`) on a 6×6 die bitboard (`36` actions with exact zero-overlap GPU legal action masking `PUF_ENV_ACTION_MASK`), incremental Half-Perimeter Wirelength (HPWL) across multi-cell hard macros and boundary I/O pads, RUDY routing congestion proxy, and wirelength-affinity heatmap observations: `tpu_small`, `soc_dense`, `memory_ring`, `clock_tree` + `"all"`.
+
+```bash
+cp -r ocean/chip /path/to/PufferLib/ocean/ && cp config/chip.ini /path/to/PufferLib/config/
+bash build.sh chip puffer_chip_gpu --cu
+./puffer_chip_gpu.gpu train --env.scenario=tpu_small --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 24. CybORG / CAGE Challenge 2 Cyber Defense (`ocean/cyber/`)
+
+Pure-C / CUDA TTCP CAGE-2 enterprise cyber defense simulator (`sizeof(CCybState) = 144 bytes`) with 13 hosts across User/Enterprise/Operational subnets, B-line/Meander/Hard/Zero-Day Red Team exploit/lateral-movement/privesc FSMs, Green false-positive noise, partial-observability IDS alerts, decoys, patching, and remove/restore actions with exact GPU legal action masking: `bline`, `meander`, `enterprise_hard`, `zero_day` + `"all"`.
+
+```bash
+cp -r ocean/cyber /path/to/PufferLib/ocean/ && cp config/cyber.ini /path/to/PufferLib/config/
+bash build.sh cyber puffer_cyber_gpu --cu
+./puffer_cyber_gpu.gpu train --env.scenario=bline --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 25. Limit Order Book / ABIDES Market Making & Execution (`ocean/lob/`)
+
+Pure-C / CUDA financial limit order book engine (`sizeof(CLobState) = 256 bytes`) with 10-level bid/ask depth queues, price-time queue priority, self-exciting Hawkes buy/sell order flow, latent fundamental fair-value adverse selection, maker rebates / taker fees, market impact, and quadratic inventory risk across **4 regimes + `"all"`**: `market_making`, `optimal_exec` (Almgren-Chriss block liquidation), `flash_crash`, `multi_regime`.
+
+```bash
+cp -r ocean/lob /path/to/PufferLib/ocean/ && cp config/lob.ini /path/to/PufferLib/config/
+bash build.sh lob puffer_lob_gpu --cu
+./puffer_lob_gpu.gpu train --env.scenario=market_making --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 26. Rotated Surface-Code Quantum Error Correction (`ocean/qec/`)
+
+Pure-C / CUDA topological surface-code QEC decoder (`sizeof(CQecState) = 96 bytes`) using 64-bit bitboards and PTX `__popcll` for exact Z-stabilizer plaquette syndrome extraction (weight-4 interior + weight-2 boundary stabilizers), exact homological logical-X error verification (anticommutation with vertical logical-Z), multi-round fault-tolerant noise streams, and exact GPU legal action masking (`37` actions): `surface_d5`, `surface_d6`, `biased_noise`, `multi_round` + `"all"`.
+
+```bash
+cp -r ocean/qec /path/to/PufferLib/ocean/ && cp config/qec.ini /path/to/PufferLib/config/
+bash build.sh qec puffer_qec_gpu --cu
+./puffer_qec_gpu.gpu train --env.scenario=surface_d5 --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 27. Settlers of Catan — Catanatron-Inspired Board Strategy (`ocean/catan/`)
+
+Pure-C / CUDA Settlers of Catan engine (`sizeof(CCatState) = 272 bytes`) with an authentic 19-hex island, 24 buildable 3-hex intersections, 2..12 dice production, 7-Robber discard, Settlements/Cities/Roads/Dev Cards, Longest Road (+2 VP), Largest Army (+2 VP), bank & 2:1 port trading, competitive opponent AIs, and exact 36-action GPU legal action masking: `standard_2p`, `standard_4p`, `fast_cities`, `rich_ports` + `"all"`.
+
+```bash
+cp -r ocean/catan /path/to/PufferLib/ocean/ && cp config/catan.ini /path/to/PufferLib/config/
+bash build.sh catan puffer_catan_gpu --cu
+./puffer_catan_gpu.gpu train --env.scenario=standard_2p --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 28. Bio Folding & Eterna RNA Secondary-Structure Design (`ocean/bio/`)
+
+Pure-C / CUDA molecular design suite (`sizeof(CBioState) = 208 bytes`) with exact GPU legal action masking (`6` actions):
+- **2D/3D HP Protein Folding (`hp2d_fold`, `hp3d_fold`)**: Dill's Hydrophobic-Polar self-avoiding lattice walk (2D 4-dir / 3D 6-dir) maximizing non-sequential H-H topological contacts.
+- **Eterna RNA Design (`rna_hairpin`, `rna_multi`)**: 20/24-nt base assignment (`A/U/G/C`) matching target dot-bracket hairpin and multi-stem secondary structures with Watson-Crick (`GC`, `AU`) and wobble (`GU`) nearest-neighbor stacking energies.
+
+```bash
+cp -r ocean/bio /path/to/PufferLib/ocean/ && cp config/bio.ini /path/to/PufferLib/config/
+bash build.sh bio puffer_bio_gpu --cu
+./puffer_bio_gpu.gpu train --env.scenario=hp2d_fold --vec.total_agents=16384 --train.horizon=32
 ```
