@@ -36,8 +36,12 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Bio Folding & Eterna RNA Design](ocean/bio/)** | **4** bio tasks (`hp2d_fold`, `hp3d_fold`, `rna_hairpin`, `rna_multi`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) | **76.7M–97.7M** | **9.6M** (`N=16384`, 6-action masked) |
 | **[Hardware GBA Emulator (ARM7TDMI)](ocean/gba/)** | Real `.gba` ROMs (up to 32 MB) + built-in ARM+Thumb ROM (`pokemon_emerald`, `pokemon_firered`, `advance_wars`, `generic`) | ARM/Thumb BX/UMULL/DMA3/Timer0/HLE BIOS SWI tests + GPU vs CPU byte-exact (`errors=0`) | **3.23M** (12.93M GBA FPS) | **3.2M** (12.8M GBA FPS, `N=4096`) |
 | **[Hardware SNES Emulator (65C816)](ocean/snes/)** | Real `.sfc`/`.smc` LoROM/HiROM ROMs (up to 6 MB) + built-in 65C816 ROM (`smw`, `alttp`, `super_metroid`, `generic`) | 65C816 Native 16-bit/XBA/HW Mul-Div/DMA tests + GPU vs CPU byte-exact (`errors=0`) | **2.19M** (8.78M SNES FPS) | **2.9M** (11.6M SNES FPS, `N=4096`) |
+| **[Diplomacy (No-Press 7-Power)](ocean/diplomacy/)** | **4** maps (`europe_7p`, `france_duel`, `italy_med`, `russia_east`) + `"all"` | 1v1 bounce & 2v1 Support-Move adjudicator tests + 5/5 byte-exact (`errors=0`) | **39.7M–47.5M** | **8.3M** (`N=16384`, 32-action masked) |
+| **[Job-Shop Scheduling & 2D Bin Packing](ocean/jssp/)** | **4** benchmarks (`taillard_8x8`, `fjsp_routing`, `breakdown_shop`, `bin_pack_2d`) + `"all"` | Taillard 8×8 Gantt `C_max >= LB` invariant + 5/5 byte-exact (`errors=0`) | **89.5M–103.7M** | **9.4M** (`N=16384`, 24-action masked) |
+| **[CompilerGym (LLVM / MLIR Auto-Tuning)](ocean/compiler/)** | **4** workloads (`matmul_kernel`, `branch_heavy`, `mem_bound`, `code_size`) + `"all"` | MatMul LLVM pipeline `4.93x` speedup proof + 5/5 byte-exact (`errors=0`) | **108.9M–135.0M** | **10.2M** (`N=16384`, 20-action masked) |
+| **[Vehicle Routing (CVRP / VRPTW / PDP)](ocean/routing/)** | **4** problems (`cvrp_32`, `vrptw_32`, `pdp_16`, `dynamic_vrp`) + `"all"` | Fixed-point `isqrt` exact NN check (`32/32`) + 5/5 byte-exact (`errors=0`) | **71.5M–83.9M** | **9.7M** (`N=16384`, 33-action masked) |
 
-> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, and `snes` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, and `snes` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 25 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
+> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, and `snes` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, and `snes` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 29 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -429,4 +433,53 @@ True hardware-accurate pure-C / CUDA Super Nintendo emulator (`sizeof(CSnesState
 cp -r ocean/snes /path/to/PufferLib/ocean/ && cp config/snes.ini /path/to/PufferLib/config/
 bash build.sh snes puffer_snes_gpu --cu
 ./puffer_snes_gpu.gpu train --vec.total_agents=4096 --train.horizon=32
+```
+
+---
+
+## 31. Diplomacy — No-Press 7-Power Simultaneous Adjudicator (`ocean/diplomacy/`)
+
+Pure-C / CUDA No-Press Diplomacy engine (`sizeof(CDipState) = 256 bytes`) with a 22-province / 15-supply-center European graph, 7 powers, authentic simultaneous **Hold / Move / Support-Hold / Support-Move** conflict resolution (including support-cutting by incoming attacks, head-to-head bounces, 2v1 dislodgements, and Winter supply-center builds/disbands), heuristic AI opponents, and exact 32-action GPU legal action masking (`PUF_ENV_ACTION_MASK`): `europe_7p`, `france_duel`, `italy_med`, `russia_east` + `"all"`.
+
+```bash
+cp -r ocean/diplomacy /path/to/PufferLib/ocean/ && cp config/diplomacy.ini /path/to/PufferLib/config/
+bash build.sh diplomacy puffer_diplomacy_gpu --cu
+./puffer_diplomacy_gpu.gpu train --env.scenario=europe_7p --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 32. Job-Shop Scheduling (JSSP / FJSP) & 2D Bin Packing (`ocean/jssp/`)
+
+Pure-C / CUDA combinatorial scheduling & packing suite (`sizeof(CJsspState) = 336 bytes`) with exact precedence/machine-earliest-start Gantt constraints, dynamic machine breakdowns, 2D guillotine/skyline packing, and exact 24-action GPU legal action masking:
+- **4 Scenarios + `"all"`**: `taillard_8x8` (8×8 Taillard JSSP makespan minimization), `fjsp_routing` (Flexible JSSP with machine selection), `breakdown_shop` (stochastic machine breakdowns & repair delays), `bin_pack_2d` (16×16 2D online bin packing).
+
+```bash
+cp -r ocean/jssp /path/to/PufferLib/ocean/ && cp config/jssp.ini /path/to/PufferLib/config/
+bash build.sh jssp puffer_jssp_gpu --cu
+./puffer_jssp_gpu.gpu train --env.scenario=taillard_8x8 --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 33. CompilerGym — LLVM / MLIR Phase-Ordering & Loop Auto-Tuning (`ocean/compiler/`)
+
+Pure-C / CUDA compiler optimization environment (`sizeof(CCompState) = 192 bytes`) modeling an IR feature DAG (instruction mix, loop nest depth, register pressure, memory stride/L1/L2 cache hit rate, vectorization width, branch misprediction, code size) with 20 real LLVM/MLIR passes (`mem2reg`, `instcombine`, `gvn`, `licm`, `loop-unroll`, `loop-tile`, `loop-vectorize`, `inline`, `sroa`, `dce`, `simplifycfg`, `slp-vec`, etc.), authentic pass-ordering synergies & register-spill penalties, and exact 20-action GPU legal action masking: `matmul_kernel`, `branch_heavy`, `mem_bound`, `code_size` + `"all"`.
+
+```bash
+cp -r ocean/compiler /path/to/PufferLib/ocean/ && cp config/compiler.ini /path/to/PufferLib/config/
+bash build.sh compiler puffer_compiler_gpu --cu
+./puffer_compiler_gpu.gpu train --env.scenario=matmul_kernel --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 34. Vehicle Routing — CVRP, VRPTW, Pickup-Delivery & Dynamic VRP (`ocean/routing/`)
+
+Pure-C / CUDA combinatorial vehicle routing engine (`sizeof(CRoutState) = 400 bytes`) using deterministic fixed-point integer `isqrt` Euclidean distances (0.000 FP drift between CPU and GPU!), capacity/time-window/precedence feasibility masks (`uint64_t` 33-action mask: depot + 32 customers), and exact GPU legal action masking: `cvrp_32` (32-node Capacitated VRP), `vrptw_32` (Time Windows), `pdp_16` (16 Pickup-and-Delivery pairs), `dynamic_vrp` (online stochastic customer arrivals) + `"all"`.
+
+```bash
+cp -r ocean/routing /path/to/PufferLib/ocean/ && cp config/routing.ini /path/to/PufferLib/config/
+bash build.sh routing puffer_routing_gpu --cu
+./puffer_routing_gpu.gpu train --env.scenario=cvrp_32 --vec.total_agents=16384 --train.horizon=32
 ```
