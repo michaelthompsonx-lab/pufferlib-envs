@@ -9,6 +9,7 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Atari 2600 / ALE](ocean/ale/)** | **104/104** official games (incl. Atari-57) | 104/104 byte-exact vs official ALE (CPU & GPU) | — | **909.6K** (3.64M Atari FPS, `N=16384`) |
 | **[MiniGrid + BabyAI](ocean/minigrid/)** | **36** procedural tasks + `"all"` multi-task | 36/36 GPU vs CPU bit-exact + ASan/UBSan clean | **233M–296M** | **10.4M steady / 14.0M peak** (`N=16384`) |
 | **[ControlGym PDE & Fluid Control](ocean/pde/)** | **8** nonlinear 1D/2D spectral PDEs (incl. 2D Navier-Stokes) | 8/8 FP64 DFT (`<6.2e-6`) + CUTLASS 3.9.2 / 3xTF32 (`<5e-4`) | **43.5M–73.0M** | **7.8M–8.4M** (`N=16384`, 8-dim continuous) |
+| **[OpenSpiel / RLCard Cards](ocean/cards/)** | **4** games (`kuhn`, `leduc`, `nlhe`, `hanabi`) | 4/4 GPU vs CPU bit-exact + 200K/200K 7-card eval exact | **86.1M–134.0M** | **9.6M–10.3M steady / 14.4M peak** (`N=16384`) |
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -103,18 +104,10 @@ bash build.sh minigrid puffer_minigrid
 
 Pure-C / CUDA **Tensor Core (`3xTF32` PTX `mma.sync.aligned.m16n8k8`)** implicit-explicit (IMEX) spectral PDE control suite with 8 continuous Gaussian control actuators and 72-float state/diagnostic observations:
 - **8 Nonlinear PDE & Fluid Control Tasks**:
-  - `burgers`: 1D Viscous Burgers' shock stabilization
-  - `ks`: 1D Kuramoto-Sivashinsky spatiotemporal chaos (`L=22`, stiff 4th-order $-\partial_{xx}-\partial_{xxxx}$)
-  - `allen_cahn`: 1D Allen-Cahn bistable phase-field reaction-diffusion
-  - `conv_diff`: 1D exponentially unstable advection-diffusion-reaction profile tracking
-  - `wave`: 1D nonlinear Sine-Gordon damped wave suppression
-  - `fisher_kpp`: 1D Fisher-KPP nonlinear traveling-wave suppression
-  - `ginzburg_landau`: 1D Complex Ginzburg-Landau defect turbulence (32 complex sites)
-  - `ns2d`: 2D Incompressible Kolmogorov-forced Navier-Stokes vorticity-streamfunction control (exact 2D spectral Poisson inverse + implicit viscous solve on Tensor Cores)
+  - `burgers`, `ks` (Kuramoto-Sivashinsky chaos), `allen_cahn`, `conv_diff`, `wave` (Sine-Gordon), `fisher_kpp`, `ginzburg_landau`, `ns2d` (2D incompressible Kolmogorov Navier-Stokes vorticity-streamfunction with exact spectral Poisson inverse + implicit viscous solve on Tensor Cores).
 - **Zero-Dependency Fused Tensor Core IMEX Solver (`cpde_gpu.cuh`)**:
-  - Precomputes exact periodic spectral residual resolvents $\Delta R = (I - \Delta t L)^{-1} - I$ (and 2D Poisson inverse $P = (-\nabla^2)^+$) in FP64.
-  - Keeps $\Delta R$ and live 16-env warp tiles resident in `__shared__` memory across all inner IMEX substeps (zero global round-trips between substeps).
-  - Executes `u_new = rhs + 3xTF32_MMA(rhs, dR^T)` on Ampere Tensor Cores with full FP32 accuracy (`< 5e-4` vs CPU FP32 & CUTLASS 3.9.2 `OpMultiplyAddFastF32`, and `< 6.2e-6` CPU vs independent FP64 spectral DFT).
+  - Precomputes exact periodic spectral residual resolvents $\Delta R = (I - \Delta t L)^{-1} - I$ and 2D Poisson inverse $P = (-\nabla^2)^+$ in FP64.
+  - Executes `u_new = rhs + 3xTF32_MMA(rhs, dR^T)` on Ampere Tensor Cores with full FP32 accuracy (`< 5e-4` vs CPU FP32 & CUTLASS 3.9.2 `OpMultiplyAddFastF32`, and `< 6.2e-6` vs independent FP64 DFT).
 
 ### Benchmarks (RTX 3080 Ti, `N=16384`, 4 IMEX Substeps/Step, `bf16` Obs)
 
@@ -141,8 +134,37 @@ bash build.sh pde puffer_pde_gpu --cu
     --vec.total_agents=16384 \
     --train.horizon=32 \
     --train.minibatch_size=131072
+```
 
-# Multi-Threaded CPU Build
-bash build.sh pde puffer_pde
-./puffer_pde.gpu train --env.task=burgers
+---
+
+## 4. OpenSpiel / RLCard Imperfect-Information Card Suite (`ocean/cards/`)
+
+Pure-C / CUDA imperfect-information card game suite (`sizeof(CCardsState) = 176 bytes`) with exact GPU legal action masking (`PUF_ENV_ACTION_MASK`), zero-local-memory vectorized `uint4` BF16 observation writes, and a **zero-table PTX bitmask 7-card Texas Hold'em hand evaluator** (`__popc`/`__clz` carry-save rank multiplicities, 200K/200K verified bit-exact against 21-combo brute force):
+- **4 Games (`--env.game=<name>`)**:
+  - `kuhn`: 2-player Kuhn Poker (exact OpenSpiel rules)
+  - `leduc`: 2-player Leduc Hold'em (exact OpenSpiel rules, 2 rounds, bet 2/4)
+  - `nlhe`: Heads-Up No-Limit Texas Hold'em (52-card deck, 100 BB deep stacks, 4 streets, 6 bet-sizing actions)
+  - `hanabi`: 2-player Cooperative Hanabi (exact DeepMind HLE / OpenSpiel rules, 50 cards, 8 info / 3 life tokens, explicit Bayesian color/rank knowledge bitmasks)
+
+### Benchmarks (RTX 3080 Ti, `N=16384..32768`, `bf16` Obs + Exact Legal Masks)
+
+| Game | Raw CUDA Kernel SPS (`N=32768`) | PufferLib GPU PPO SPS (`N=16384`) |
+|---|---:|---:|
+| `kuhn` | **91.13M** | — |
+| `leduc` | **134.03M** | — |
+| `nlhe` (No-Limit Hold'em) | **96.01M** | **10.3M steady / 14.4M peak** |
+| `hanabi` (2P Cooperative) | **86.06M** | **9.6M steady / 11.2M peak** |
+
+### Building & Training (Cards)
+```bash
+cp -r ocean/cards /path/to/PufferLib/ocean/
+cp config/cards.ini /path/to/PufferLib/config/
+# Apply the 3-line GPU action-mask patch for exact legal action masking on --cu builds:
+cd /path/to/PufferLib && git apply /path/to/pufferlib-envs/patches/pufferl_gpu_action_mask.patch
+
+# CUDA GPU Build (Recommended)
+bash build.sh cards puffer_cards_gpu --cu
+./puffer_cards_gpu.gpu train --env.game=nlhe --vec.total_agents=16384 --train.horizon=32
+./puffer_cards_gpu.gpu train --env.game=hanabi --vec.total_agents=16384 --train.horizon=32
 ```
