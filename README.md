@@ -48,8 +48,12 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Multi-Echelon Supply Chain (OR-Gym)](ocean/supply/)** | **4** chains (`beer_game`, `perishable_cold`, `disruption_net`, `seasonal_surge`) + `"all"` | Beer Game base-stock 100% fill (`$3356.58`) + FIFO spoilage + 5/5 byte-exact (`errors=0`) | **116.4M–137.8M** | **8.9M** (`N=16384`, 28-action masked, 57.7% win) |
 | **[Tokamak Fusion Plasma Control](ocean/tokamak/)** | **4** plasmas (`vde_stabilize`, `shape_track`, `droplet_divertor`, `elm_mitigate`) + `"all"` | Open-loop VDE disruption + PD 200/200 win + 5/5 FP32 parity (`max_rew<=6e-8`) | **159.8M–173.6M** | **10.9M** (`N=16384`, 8D continuous) |
 | **[Hardware Sega Master System / GG (Z80)](ocean/sms/)** | Real `.sms`/`.gg` ROMs (up to 1 MB, Sega Mapper) + built-in Z80 ROM (`alex_kidd`, `sonic_sms`, `phantasy_star`, `generic`) | Z80 `DJNZ`/`EXX`/`LDIR` + 315-5124 VDP + IRQ + 64-console byte-exact (`errors=0`) | **5.13M** (20.54M SMS FPS) | **5.8M** (23.2M SMS FPS, `N=8192`, 94.3% win) |
+| **[Urban Traffic Signal Control (SUMO)](ocean/traffic/)** | **4** grids (`grid_4x4`, `rush_hour`, `spillback_jam`, `ev_preempt`) + `"all"` | Max-Pressure vs idle (`2145` vs `779`) + EV green-wave + 5/5 byte-exact (`errors=0`) | **88.6M–100.5M** | **10.9M** (`N=16384`, 25-action masked) |
+| **[Wildfire Spread & Aerial Dispatch](ocean/wildfire/)** | **4** fronts (`forest_front`, `wind_shift`, `crown_ember`, `dual_ignition`) + `"all"` | Rothermel wind spread vs aerial tanker 12/12 save + 5/5 byte-exact (`errors=0`) | **48.3M–53.2M** | **8.4M** (`N=16384`, 34-action masked, 76.5%–80.2% win) |
+| **[6-DOF Orbital Rendezvous & Docking](ocean/orbital/)** | **4** missions (`cw_dock`, `debris_dodge`, `tumble_capture`, `fuel_optimal`) + `"all"` | Clohessy–Wiltshire PD dock (`47t`, `93.6%` fuel) + 5/5 FP32 parity (`max_rew<=2.7e-6`) | **272.2M–329.1M** | **12.7M** (`N=16384`, 6D continuous) |
+| **[Hardware PC Engine / TG-16 (HuC6280)](ocean/pce/)** | Real `.pce` HuCard ROMs (up to 1 MB) + built-in HuC6280 ROM (`bonk`, `rygar`, `bomberman`, `generic`) | HuC6280 `TAM`/`TMA`/`TII`/`SXY`/`ST0-2` + VDC VRAM + IRQ1 + 64-console byte-exact (`errors=0`) | **1.38M–1.90M** (5.52M–7.59M PCE FPS) | **1.9M** (7.6M PCE FPS, `N=4096`, 99.8% win) |
 
-> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, `snes`, `genesis`, and `sms` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816, Motorola 68000, Zilog Z80) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc`/`.md`/`.gen`/`.sms`/`.gg` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, `snes`, `genesis`, and `sms` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 35 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
+> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, `snes`, `genesis`, `sms`, and `pce` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816, Motorola 68000, Zilog Z80, Hudson HuC6280) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc`/`.md`/`.gen`/`.sms`/`.gg`/`.pce` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, `snes`, `genesis`, `sms`, and `pce` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 38 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -593,4 +597,55 @@ True hardware-accurate pure-C / CUDA Sega Master System & Game Gear emulator (`s
 cp -r ocean/sms /path/to/PufferLib/ocean/ && cp config/sms.ini /path/to/PufferLib/config/
 bash build.sh sms puffer_sms_gpu --cu
 ./puffer_sms_gpu.gpu train --vec.total_agents=8192 --train.horizon=32
+```
+
+---
+
+## 43. Urban Arterial Traffic Signal Control — SUMO / CityFlow (`ocean/traffic/`)
+
+Pure-C / CUDA 8-intersection (2×4 arterial grid) urban traffic signal simulator (`sizeof(CTrafState) = 112 bytes`) with 32 directional approach queues, saturation discharge rates, downstream queue spillback blocking, 1-tick yellow/all-red phase clearance penalties, synchronized corridor green-waves, emergency-vehicle preemption, and exact 25-action GPU legal action masking (`PUF_ENV_ACTION_MASK`): `grid_4x4`, `rush_hour`, `spillback_jam`, `ev_preempt` + `"all"`.
+
+```bash
+cp -r ocean/traffic /path/to/PufferLib/ocean/ && cp config/traffic.ini /path/to/PufferLib/config/
+bash build.sh traffic puffer_traffic_gpu --cu
+./puffer_traffic_gpu.gpu train --env.scenario=grid_4x4 --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 44. 2D Stochastic Wildfire Spread & Aerial Tanker Dispatch (`ocean/wildfire/`)
+
+Pure-C / CUDA 12×12 Rothermel-inspired stochastic wildfire simulator (`sizeof(CWldState) = 336 bytes`) with wind-biased directional ignition, dynamic wind shifts, crown spotting embers jumping firebreaks, retardant wetness decay, bulldozer firebreak trenching, air-tanker reservoir refilling, protected town clusters, and exact 34-action GPU legal action masking: `forest_front`, `wind_shift`, `crown_ember`, `dual_ignition` + `"all"`.
+
+```bash
+cp -r ocean/wildfire /path/to/PufferLib/ocean/ && cp config/wildfire.ini /path/to/PufferLib/config/
+bash build.sh wildfire puffer_wildfire_gpu --cu
+./puffer_wildfire_gpu.gpu train --env.scenario=forest_front --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 45. 6-DOF Clohessy–Wiltshire Orbital Rendezvous & Docking (`ocean/orbital/`)
+
+Pure-C / CUDA continuous 6-DOF spacecraft proximity operations simulator (`sizeof(COrbState) = 176 bytes`) integrating linearized **Clohessy–Wiltshire / Hill** LVLH relative orbital dynamics (tidal gravity gradient + Coriolis coupling) and 3-axis rigid-body attitude kinematics with variable propellant mass, keep-out approach cones, moving orbital debris spheres, and tumbling target docking ports (`80` obs, `6D` continuous RCS thrust + reaction-wheel torque): `cw_dock`, `debris_dodge`, `tumble_capture`, `fuel_optimal` + `"all"`.
+
+```bash
+cp -r ocean/orbital /path/to/PufferLib/ocean/ && cp config/orbital.ini /path/to/PufferLib/config/
+bash build.sh orbital puffer_orbital_gpu --cu
+./puffer_orbital_gpu.gpu train --env.scenario=cw_dock --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 46. Hardware PC Engine / TurboGrafx-16 Emulator — Hudson HuC6280 (`ocean/pce/`)
+
+True hardware-accurate pure-C / CUDA PC Engine / TurboGrafx-16 emulator (`sizeof(CPceState) = 75,392 bytes`, shared read-only up to **1 MB** `CPceRom` uploaded once to GPU global memory across all parallel consoles) executing genuine Hudson Soft HuC6280 machine code:
+- **CPU & MMU**: Complete **HuC6280** (enhanced 65C02 superset: 8-slot 8 KB `MPR0-MPR7` 21-bit MMU via `TAM`/`TMA`, block transfer instructions `TII`/`TDD`/`TIN`/`TIA`/`TAI`, direct VDC I/O `ST0`/`ST1`/`ST2`, bit-branch/modify `BBR`/`BBS`/`RMB`/`SMB`, `SXY`/`SAX`/`SAY`/`CLA`/`CLX`/`CLY`/`BSR`/`SET` T-flag memory ALU, `CSL`/`CSH`, and `WAI` VBlank fast-forward).
+- **Hardware & VDC**: 8 KB Main WRAM (`MPR=$F8`, authentic `$2000` ZP + `$2100` Stack), 64 KB **HuC6270 VDC** VRAM (`MAWR`/`MARR`/`VWR`/`RCR`/`BXR`/`BYR` + VRAM→SATB DMA), 1 KB **HuC6260 VCE** 9-bit palette, 512 B SATB, 10-bit Hardware Timer (`$0C00`), IRQ Controller (`$1402-$1403` IRQ1/IRQ2/TIQ), and muxed active-low `$1000` joypad.
+- **Zero-ROM Out-of-the-Box**: Ships an original built-in assembled HuC6280 HuCard ROM (real `$FFFE` Reset + `TAM` MMU init + `TII` table copy + `ST0/ST1/ST2` VDC setup + `$FFF8` IRQ1 VBlank ISR + speedrun loop), plus external `.pce` ROM loader (`--env.rom=/path/to/game.pce` or `PCE_ROM_PATH`, auto-stripping 512-byte copier headers) and profiles (`bonk`, `rygar`, `bomberman`, `generic`).
+
+```bash
+cp -r ocean/pce /path/to/PufferLib/ocean/ && cp config/pce.ini /path/to/PufferLib/config/
+bash build.sh pce puffer_pce_gpu --cu
+./puffer_pce_gpu.gpu train --vec.total_agents=4096 --train.horizon=32
 ```
