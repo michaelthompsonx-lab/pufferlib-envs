@@ -19,6 +19,10 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Dota 2 1v1 Solo Mid](ocean/dota1v1/)** | **4** Shadow Fiend scenarios (`sf_easy`, `sf_standard`, `sf_hard`, `sf_lasthit`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **70.1M–76.7M** | **10.1M** (`N=16384`) |
 | **[DeckBuilders (Balatro & Slay the Spire)](ocean/deckbuilder/)** | **4** roguelike modes (`balatro`, `balatro_hard`, `sts_ironclad`, `sts_boss`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **69.6M–78.8M** | **9.7M–9.9M** (`N=16384`) |
 | **[Highway-Env / MetaDrive](ocean/highway/)** | **5** driving scenarios (`highway`, `merge`, `roundabout`, `intersection`, `racetrack`) + `"all"` | 6/6 GPU vs CPU FP32 parity (`max_rew<2e-8`, `max_obs<2e-5`) | **78.5M–89.5M** | **10.5M–10.6M** (`N=16384`, 2D continuous) |
+| **[ARC-AGI / ARCLE](ocean/arc/)** | **6** interactive grid synthesis families + `"all"` | 7/7 GPU vs CPU bit-exact (`errors=0`) | **65.4M–79.1M** | **10.5M–11.1M** (`N=16384`) |
+| **[MicroRTS / Lux AI](ocean/rts/)** | **4** full RTS scenarios (`bases_workers`, `combat_rush`, `fog_skirmish`, `lux_harvest`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **41.5M–55.2M** | **10.0M–11.8M** (`N=16384`) |
+| **[Procgen-16](ocean/procgen/)** | **16** procedural games (`coinrun`..`bossfight`) + `"all"` | 17/17 GPU vs CPU bit-exact (`errors=0`) | **46.2M–56.5M** | **10.7M–11.3M** (`N=16384`) |
+| **[NES & Game Boy Retro](ocean/retro/)** | **4** classics (`mario`, `tetris`, `zelda`, `pokemon`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **73.1M–88.6M** | **11.0M–11.2M** (`N=16384`) |
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -183,4 +187,52 @@ Pure-C / CUDA 2D continuous kinematic bicycle driving suite (`sizeof(CHighwaySta
 cp -r ocean/highway /path/to/PufferLib/ocean/ && cp config/highway.ini /path/to/PufferLib/config/
 bash build.sh highway puffer_highway_gpu --cu
 ./puffer_highway_gpu.gpu train --env.scenario=highway --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 14. ARC-AGI / ARCLE Interactive Grid Synthesis (`ocean/arc/`)
+
+Pure-C / CUDA interactive ARC-AGI engine (`sizeof(CArcState) = 288 bytes`) generating procedural in-context `(demo_in -> demo_out)` pairs and an editable 8×8 canvas with 16 ARCLE actions (cursor move, 6-color paint, 64-bit bitboard flood-fill, FlipH/FlipV, Rot90, Gravity, Submit) across **6 reasoning families + `"all"`**: `symmetry`, `gravity`, `flood`, `pattern`, `denoise`, `recolor`.
+
+```bash
+cp -r ocean/arc /path/to/PufferLib/ocean/ && cp config/arc.ini /path/to/PufferLib/config/
+bash build.sh arc puffer_arc_gpu --cu
+./puffer_arc_gpu.gpu train --env.task=symmetry --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 15. MicroRTS & Lux AI Full RTS Suite (`ocean/rts/`)
+
+Pure-C / CUDA full real-time strategy engine (`sizeof(CRtsState) = 304 bytes`) with resource harvesting, Worker/Base/Barracks production trees, Light/Heavy/Ranged combat units, 64-bit Fog of War bitboard visibility, scripted rush AI, and exact GPU legal action masking (`PUF_ENV_ACTION_MASK`): `bases_workers`, `combat_rush`, `fog_skirmish`, `lux_harvest` + `"all"`.
+
+```bash
+cp -r ocean/rts /path/to/PufferLib/ocean/ && cp config/rts.ini /path/to/PufferLib/config/
+bash build.sh rts puffer_rts_gpu --cu
+./puffer_rts_gpu.gpu train --env.scenario=bases_workers --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 16. Procgen-16 Procedural Generalization Suite (`ocean/procgen/`)
+
+Pure-C / CUDA fixed-point Procgen suite (`sizeof(CProcgenState) = 384 bytes`) implementing **all 16 OpenAI Procgen games + `"all"` generalist mode** (`coinrun`, `starpilot`, `caveflyer`, `dodgeball`, `fruitbot`, `chaser`, `miner`, `jumper`, `leaper`, `maze`, `bigfish`, `heist`, `climber`, `plunder`, `ninja`, `bossfight`) with procedural DFS mazes, 2D platformer/shmup/bullet-hell physics, and the official 15-action Procgen interface.
+
+```bash
+cp -r ocean/procgen /path/to/PufferLib/ocean/ && cp config/procgen.ini /path/to/PufferLib/config/
+bash build.sh procgen puffer_procgen_gpu --cu
+./puffer_procgen_gpu.gpu train --env.game=coinrun --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 17. NES & Game Boy Retro Classics (`ocean/retro/`)
+
+Zero-ROM-required pure-C / CUDA retro console suite (`sizeof(CRetroState) = 336 bytes`) implementing authentic mechanics for **4 iconic NES/Game Boy RL benchmarks + `"all"`**: `mario` (128-tile scrolling platformer with pipes, stomps, fireballs, Flagpole), `tetris` (10×20 bitboard 7-bag SRS Guideline Tetris with Hold & Hard Drop), `zelda` (3×3-room dungeon crawler with Sword/Beam, keys, Triforce boss), and `pokemon` (16×16 Kanto exploration + Gen-1 Type-Chart Gym Battles).
+
+```bash
+cp -r ocean/retro /path/to/PufferLib/ocean/ && cp config/retro.ini /path/to/PufferLib/config/
+bash build.sh retro puffer_retro_gpu --cu
+./puffer_retro_gpu.gpu train --env.game=mario --vec.total_agents=16384 --train.horizon=32
 ```
