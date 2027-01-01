@@ -40,8 +40,12 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Job-Shop Scheduling & 2D Bin Packing](ocean/jssp/)** | **4** benchmarks (`taillard_8x8`, `fjsp_routing`, `breakdown_shop`, `bin_pack_2d`) + `"all"` | Taillard 8×8 Gantt `C_max >= LB` invariant + 5/5 byte-exact (`errors=0`) | **89.5M–103.7M** | **9.4M** (`N=16384`, 24-action masked) |
 | **[CompilerGym (LLVM / MLIR Auto-Tuning)](ocean/compiler/)** | **4** workloads (`matmul_kernel`, `branch_heavy`, `mem_bound`, `code_size`) + `"all"` | MatMul LLVM pipeline `4.93x` speedup proof + 5/5 byte-exact (`errors=0`) | **108.9M–135.0M** | **10.2M** (`N=16384`, 20-action masked) |
 | **[Vehicle Routing (CVRP / VRPTW / PDP)](ocean/routing/)** | **4** problems (`cvrp_32`, `vrptw_32`, `pdp_16`, `dynamic_vrp`) + `"all"` | Fixed-point `isqrt` exact NN check (`32/32`) + 5/5 byte-exact (`errors=0`) | **71.5M–83.9M** | **9.7M** (`N=16384`, 33-action masked) |
+| **[CDCL SAT / MaxSAT / Coloring](ocean/sat/)** | **4** benchmarks (`sat_3sat`, `sat_unsat`, `sat_coloring`, `sat_maxsat`) + `"all"` | Bitmask BCP chain + planted 3-SAT + PHP(4,3) UNSAT proof + 5/5 byte-exact (`errors=0`) | **18.6M–51.0M** | **8.7M** (`N=16384`, 32-action masked, 100% solve) |
+| **[K8s GPU DAG & Datacenter Thermal](ocean/k8s/)** | **4** workloads (`gpu_dag`, `thermal_dc`, `slo_burst`, `carbon_aware`) + `"all"` | DAG precedence mask + ECO/TURBO thermal/PUE physics + 5/5 byte-exact (`errors=0`) | **67.2M–69.0M** | **10.1M** (`N=16384`, 36-action masked, 100% win) |
+| **[De Novo Molecular Graph (Chem)](ocean/chem/)** | **4** drug tasks (`qed_drug`, `logp_opt`, `tpsa_target`, `scaffold_match`) + `"all"` | Fluorobenzene 6-ring/aromatic + 50-ep valency invariant + 5/5 byte-exact (`errors=0`) | **63.7M–64.1M** | **7.4M** (`N=16384`, 32-action masked) |
+| **[Hardware Sega Genesis Emulator (68000)](ocean/genesis/)** | Real `.md`/`.bin`/`.gen` ROMs (up to 4 MB) + built-in 68K ROM (`sonic1`, `sonic2`, `streets_of_rage`, `generic`) | MC68000 MULU/DIVU/DBRA/MOVEM + VDP VRAM + Level-6 VBlank IRQ + byte-exact (`errors=0`) | **3.30M** (13.21M Genesis FPS) | **3.5M** (14.0M Genesis FPS, `N=4096`, 96.6% win) |
 
-> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, and `snes` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, and `snes` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 29 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
+> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, `snes`, and `genesis` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816, Motorola 68000) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc`/`.md`/`.gen` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, `snes`, and `genesis` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 32 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -482,4 +486,56 @@ Pure-C / CUDA combinatorial vehicle routing engine (`sizeof(CRoutState) = 400 by
 cp -r ocean/routing /path/to/PufferLib/ocean/ && cp config/routing.ini /path/to/PufferLib/config/
 bash build.sh routing puffer_routing_gpu --cu
 ./puffer_routing_gpu.gpu train --env.scenario=cvrp_32 --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 35. CDCL SAT / MaxSAT / Graph-Coloring Branching RL (`ocean/sat/`)
+
+Pure-C / CUDA bitmask **Conflict-Driven Clause Learning (CDCL)** solver (`sizeof(CSatState) = 528 bytes`) running exact Boolean Constraint Propagation (BCP), conflict-clause learning into a 16-clause ring buffer, VSIDS activity bumping, chronological backtracking, and exact 32-action GPU legal action masking (`PUF_ENV_ACTION_MASK`):
+- **4 Benchmarks + `"all"`**: `sat_3sat` (15-var / 60-clause planted phase-transition 3-SAT), `sat_unsat` (permuted Pigeonhole `PHP(4,3)` + distractor UNSAT refutation), `sat_coloring` (3-Coloring CNF), `sat_maxsat` (weighted 64-clause MaxSAT).
+
+```bash
+cp -r ocean/sat /path/to/PufferLib/ocean/ && cp config/sat.ini /path/to/PufferLib/config/
+bash build.sh sat puffer_sat_gpu --cu
+./puffer_sat_gpu.gpu train --env.scenario=sat_3sat --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 36. Cluster / GPU DAG Scheduling & Datacenter Thermal Control (`ocean/k8s/`)
+
+Pure-C / CUDA cluster & datacenter simulator (`sizeof(CK8sState) = 192 bytes`, Decima / SustaiNDC inspired) modeling 4 heterogeneous GPU racks (CPU/GPU/VRAM capacity), an 8-job dependency DAG with exact bitmask precedence enforcement, fixed-point rack thermal dynamics with 85°C thermal throttling, 3 CRAC chiller modes (`ECO` / `NORMAL` / `TURBO`) tracking live PUE, time-varying renewable carbon intensity, and exact 36-action GPU legal action masking: `gpu_dag`, `thermal_dc`, `slo_burst`, `carbon_aware` + `"all"`.
+
+```bash
+cp -r ocean/k8s /path/to/PufferLib/ocean/ && cp config/k8s.ini /path/to/PufferLib/config/
+bash build.sh k8s puffer_k8s_gpu --cu
+./puffer_k8s_gpu.gpu train --env.scenario=gpu_dag --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 37. De Novo Molecular Graph Design — MolDQN / ChemGymRL (`ocean/chem/`)
+
+Pure-C / CUDA valency-exact molecular graph design engine (`sizeof(CChemState) = 240 bytes`) over up to 14 heavy atoms (`C, N, O, F, S, Cl`) with exact single/double/triple bond orders, connectivity-preserving leaf deletion, ring closure, element mutation, exact BFS 5/6-membered ring & aromatic conjugation detection, deterministic fixed-point MW / Wildman-Crippen LogP / TPSA / HBD / HBA / QED scoring, and exact 32-action GPU legal action masking: `qed_drug`, `logp_opt`, `tpsa_target`, `scaffold_match` + `"all"`.
+
+```bash
+cp -r ocean/chem /path/to/PufferLib/ocean/ && cp config/chem.ini /path/to/PufferLib/config/
+bash build.sh chem puffer_chem_gpu --cu
+./puffer_chem_gpu.gpu train --env.scenario=qed_drug --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 38. Hardware Sega Genesis / Mega Drive Emulator — Motorola 68000 (`ocean/genesis/`)
+
+True hardware-accurate pure-C / CUDA Sega Genesis / Mega Drive emulator (`sizeof(CGenState) = 135,552 bytes`, shared read-only up to **4 MB** `CGenRom` uploaded once to GPU global memory across all parallel consoles) executing genuine big-endian Motorola 68000 machine code:
+- **CPU**: Complete practical **MC68000** (`D0-D7`, `A0-A7`, `USP`/`SSP`, all 12 Effective Addressing modes, `MOVE`/`MOVEA`/`MOVEQ`/`MOVEM`/`LEA`/`PEA`/`ADD`/`SUB`/`CMP`/`MULU`/`MULS`/`DIVU`/`DIVS`/`AND`/`OR`/`EOR`/shifts/bit-ops/`Bcc`/`DBcc`/`JSR`/`RTS`/`RTE`/`STOP` VBlank fast-forward).
+- **Hardware & VDP**: 64 KB 68K Main WRAM, 64 KB VDP VRAM, 128 B CRAM, 80 B VSRAM, 4 KB battery SRAM, 24 VDP registers with 68K→VDP DMA / VRAM Fill / VRAM Copy, 262-scanline NTSC timing with Level-6 VBlank IRQ (vector 30), authentic TH-mux 3-button Genesis controller (`$A10003`), and Z80 bus-request handshaking (`$A11100`).
+- **Zero-ROM Out-of-the-Box**: Ships an original built-in assembled 68000 cartridge (real 68K vector table + Level-6 VBlank IRQ + VDP VRAM tile updates + Genesis controller speedrun loop), plus external `.md`/`.bin`/`.gen` loader (`--env.rom=/path/to/sonic.md` or `GENESIS_ROM_PATH`, auto-stripping 512-byte SMD headers) and RAM-watch profiles (`sonic1`, `sonic2`, `streets_of_rage`, `generic`).
+
+```bash
+cp -r ocean/genesis /path/to/PufferLib/ocean/ && cp config/genesis.ini /path/to/PufferLib/config/
+bash build.sh genesis puffer_genesis_gpu --cu
+./puffer_genesis_gpu.gpu train --vec.total_agents=4096 --train.horizon=32
 ```
