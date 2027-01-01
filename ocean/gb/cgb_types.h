@@ -12,14 +12,15 @@
 #define CGB_HD_NOINLINE static
 #endif
 
-// Max ROM size: 2 MB (covers ROM-only, MBC1, MBC3 Pokemon Red/Blue/Yellow/Gold/Silver, MBC5)
+// Max ROM size: 2 MB (covers ROM-only, MBC1, MBC3 Pokemon Red/Blue/Yellow/Gold/Silver/Crystal, MBC5)
 #define CGB_MAX_ROM (2 * 1024 * 1024)
-#define CGB_WRAM_SIZE 8192
-#define CGB_VRAM_SIZE 8192
+#define CGB_WRAM_SIZE 32768 // 8 x 4 KB CGB WRAM banks (DMG uses banks 0..1 = 8 KB)
+#define CGB_VRAM_SIZE 16384 // 2 x 8 KB CGB VRAM banks (DMG uses bank 0 = 8 KB)
 #define CGB_ERAM_SIZE 32768
 #define CGB_OAM_SIZE  160
 #define CGB_HRAM_SIZE 127
 #define CGB_IO_SIZE   128
+#define CGB_PAL_SIZE  64    // 64 B BG palette RAM + 64 B OBJ palette RAM (CGB)
 
 // DMG frame timing: 154 scanlines x 456 T-cycles = 70224 T-cycles (~59.7275 Hz)
 #define CGB_DOTS_PER_LINE  456
@@ -65,11 +66,12 @@ enum CGbMbcType {
 
 // RAM-watch reward/observation profiles
 enum CGbProfile {
-    CGB_PROF_BUILTIN     = 0,
-    CGB_PROF_POKEMON_RED = 1,
-    CGB_PROF_TETRIS      = 2,
-    CGB_PROF_MARIO_LAND  = 3,
-    CGB_PROF_GENERIC     = 4
+    CGB_PROF_BUILTIN         = 0,
+    CGB_PROF_POKEMON_RED     = 1,
+    CGB_PROF_TETRIS          = 2,
+    CGB_PROF_MARIO_LAND      = 3,
+    CGB_PROF_GENERIC         = 4,
+    CGB_PROF_POKEMON_CRYSTAL = 5
 };
 
 // Shared read-only cartridge ROM (allocated ONCE on host/device across all consoles)
@@ -82,7 +84,8 @@ typedef struct CGbRom {
     uint8_t  has_battery;
     uint8_t  has_rtc;
     uint8_t  is_builtin;
-    uint8_t  pad[5];
+    uint8_t  is_cgb;        // 1 if CGB-enhanced (0x80) or CGB-only (0xC0) cartridge
+    uint8_t  pad[4];
 } CGbRom;
 
 // Sharp SM83 (LR35902) CPU state
@@ -100,7 +103,7 @@ typedef struct CGbCpu {
     uint32_t total_cycles;
 } CGbCpu;
 
-// Per-console complete Game Boy (DMG-01) state (POD, 16-byte aligned)
+// Per-console complete Game Boy / Game Boy Color (DMG + CGB-001) state (POD, 16-byte aligned)
 typedef struct CGbState {
     CGbCpu   cpu;                       // 20 bytes
     uint32_t rng;                       // 24
@@ -128,16 +131,29 @@ typedef struct CGbState {
     uint8_t  last_action;               // 68
     uint8_t  prev_map_id;               // 69
     uint8_t  prev_badges;               // 70
-    uint8_t  pad_hdr[1];                // 71
-    uint8_t  hram[CGB_HRAM_SIZE];       // 71 + 127 = 198
-    uint8_t  pad_hram[2];               // 200
-    uint8_t  io[CGB_IO_SIZE];           // 328
-    uint8_t  oam[CGB_OAM_SIZE];         // 488
-    uint8_t  pad_oam[8];                // 496 (multiple of 16)
-    uint32_t visited[64];               // 496 + 256 = 752 (2048-bit novelty bitset)
-    uint8_t  wram[CGB_WRAM_SIZE];       // 752 + 8192 = 8944
-    uint8_t  vram[CGB_VRAM_SIZE];       // 8944 + 8192 = 17136
-    uint8_t  eram[CGB_ERAM_SIZE];       // 17136 + 32768 = 49904 (49904 % 16 == 0)
+    uint8_t  cgb_mode;                  // 71  1 = Game Boy Color hardware active
+    uint8_t  cgb_double_speed;          // 72  1 = 8.388 MHz CGB double-speed CPU
+    uint8_t  cgb_vram_bank;             // 73  $FF4F VBK (0..1)
+    uint8_t  cgb_wram_bank;             // 74  $FF70 SVBK (1..7)
+    uint8_t  hdma_active;               // 75  1 = HBlank DMA active
+    uint8_t  hdma_blocks;               // 76  Remaining 16-byte HDMA blocks
+    uint8_t  prev_badges_kanto;         // 77  Crystal Kanto badges ($D57D)
+    uint8_t  prev_qwilfish;             // 78  1 if Qwilfish (0xD3) caught in party
+    uint8_t  pad_cgb[1];                // 79 -> pad to 80
+    uint16_t hdma_src;                  // 82
+    uint16_t hdma_dst;                  // 84
+    uint8_t  pad_hdr2[4];               // 88
+    uint8_t  hram[CGB_HRAM_SIZE];       // 88 + 127 = 215
+    uint8_t  pad_hram[1];               // 216
+    uint8_t  io[CGB_IO_SIZE];           // 344
+    uint8_t  oam[CGB_OAM_SIZE];         // 504
+    uint8_t  pad_oam[8];                // 512 (multiple of 16)
+    uint8_t  bg_pal[CGB_PAL_SIZE];      // 576
+    uint8_t  obj_pal[CGB_PAL_SIZE];     // 640
+    uint32_t visited[64];               // 640 + 256 = 896 (2048-bit novelty bitset)
+    uint8_t  wram[CGB_WRAM_SIZE];       // 896 + 32768 = 33664
+    uint8_t  vram[CGB_VRAM_SIZE];       // 33664 + 16384 = 50048
+    uint8_t  eram[CGB_ERAM_SIZE];       // 50048 + 32768 = 82816 (82816 % 16 == 0)
 } CGbState;
 
 CGB_HD uint32_t cgb_xorshift32(uint32_t* state) {

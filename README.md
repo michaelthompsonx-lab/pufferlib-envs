@@ -24,7 +24,7 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Procgen-16](ocean/procgen/)** | **16** procedural games (`coinrun`..`bossfight`) + `"all"` | 17/17 GPU vs CPU bit-exact (`errors=0`) | **46.2M–56.5M** | **10.7M–11.3M** (`N=16384`) |
 | **[NES & Game Boy Retro (Native)](ocean/retro/)** | **4** zero-ROM classics (`mario`, `tetris`, `zelda`, `pokemon`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **73.1M–88.6M** | **11.0M–11.2M** (`N=16384`) |
 | **[Hardware NES Emulator (6502 + 2C02)](ocean/nes/)** | Real `.nes` ROMs (Mappers 0–4) + built-in 6502 ROM (`smb`, `zelda`, `tetris`, `generic`) | 6502 ALU/JMP/Mapper unit tests + GPU vs CPU byte-exact (`errors=0`) | **2.99M** (11.97M NES FPS) | **4.1M** (16.4M NES FPS, `N=16384`) |
-| **[Hardware Game Boy Emulator (SM83)](ocean/gb/)** | Real `.gb` ROMs (MBC0/1/2/3/5) + built-in SM83 ROM (`pokemon_red`, `gb_tetris`, `mario_land`, `generic`) | SM83 DAA/0xCB/Timer/MBC3 unit tests + GPU vs CPU byte-exact (`errors=0`) | **4.71M** (18.84M GB FPS) | **2.9M steady / 3.2M peak** (11.6M–12.8M GB FPS, `N=8192`) |
+| **[Hardware Game Boy / GBC Emulator (SM83)](ocean/gb/)** | Real `.gb`/`.gbc` ROMs (DMG + CGB-001, MBC0/1/2/3/5) + built-in SM83 ROM (`pokemon_red`, `pokemon_crystal`, `gb_tetris`, `mario_land`, `generic`) | SM83 DAA/0xCB/Timer/MBC3/CGB SVBK+VBK+GDMA+2x unit tests + GPU vs CPU byte-exact (`errors=0`) | **4.30M** (17.18M GB/GBC FPS) | **3.2M** (12.8M GB/GBC FPS, `N=8192`) |
 | **[Factorio Logistics (FLE)](ocean/factory/)** | **4** automation scenarios (`iron_smelting`, `gear_automation`, `green_science`, `rocket_part`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) + automated chain test | **42.4M–44.9M** (180M sim ticks/s) | **4.1M–6.4M steady / 9.4M peak** (`N=16384`, 87.6% win rate in 3.8s!) |
 | **[Pokemon Showdown 6v6 / VGC](ocean/showdown/)** | **4** formats (`ou_6v6`, `vgc_4v4`, `random_battle`, `qwilfish_cup`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) + 18×18 type chart | **59.0M–70.3M** | **10.3M** (`N=16384`) |
 | **[Grid2Op IEEE-14 Power Grid](ocean/grid2op/)** | **4** L2RPN grids (`ieee14_base`, `ieee14_n1`, `ieee14_renewable`, `ieee14_cascade`) + `"all"` | KCL `<1.4e-5 MW` + 5/5 FP32 parity (`max_rew=0`, `max_obs<1.2e-6`) | **34.4M–39.5M** | **8.8M** (`N=16384`) |
@@ -34,8 +34,10 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Surface-Code QEC (`d=5`/`d=6`)](ocean/qec/)** | **4** decoders (`surface_d5`, `surface_d6`, `biased_noise`, `multi_round`) + `"all"` | Stabilizer/homology proof + 5/5 byte-exact (`errors=0`) | **115.2M–137.4M** | **8.8M** (`N=16384`, 37-action masked) |
 | **[Settlers of Catan (Catanatron)](ocean/catan/)** | **4** modes (`standard_2p`, `standard_4p`, `fast_cities`, `rich_ports`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) | **62.5M–80.7M** | **9.8M** (`N=16384`, 36-action masked) |
 | **[Bio Folding & Eterna RNA Design](ocean/bio/)** | **4** bio tasks (`hp2d_fold`, `hp3d_fold`, `rna_hairpin`, `rna_multi`) + `"all"` | 5/5 GPU vs CPU byte-exact (`errors=0`) | **76.7M–97.7M** | **9.6M** (`N=16384`, 6-action masked) |
+| **[Hardware GBA Emulator (ARM7TDMI)](ocean/gba/)** | Real `.gba` ROMs (up to 32 MB) + built-in ARM+Thumb ROM (`pokemon_emerald`, `pokemon_firered`, `advance_wars`, `generic`) | ARM/Thumb BX/UMULL/DMA3/Timer0/HLE BIOS SWI tests + GPU vs CPU byte-exact (`errors=0`) | **3.23M** (12.93M GBA FPS) | **3.2M** (12.8M GBA FPS, `N=4096`) |
+| **[Hardware SNES Emulator (65C816)](ocean/snes/)** | Real `.sfc`/`.smc` LoROM/HiROM ROMs (up to 6 MB) + built-in 65C816 ROM (`smw`, `alttp`, `super_metroid`, `generic`) | 65C816 Native 16-bit/XBA/HW Mul-Div/DMA tests + GPU vs CPU byte-exact (`errors=0`) | **2.19M** (8.78M SNES FPS) | **2.9M** (11.6M SNES FPS, `N=4096`) |
 
-> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, and `gb` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83) from real user-supplied `.bin`/`.nes`/`.gb` ROMs (with built-in original assembled test ROMs for `nes` and `gb` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 25 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
+> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, and `snes` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, and `snes` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 25 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -271,21 +273,21 @@ NES_ROM_PATH=/path/to/smb.nes ./puffer_nes_gpu.gpu train --env.profile=smb --vec
 
 ---
 
-## 19. Hardware Game Boy Emulator — Sharp SM83 (`ocean/gb/`)
+## 19. Hardware Game Boy & Game Boy Color Emulator — Sharp SM83 (`ocean/gb/`)
 
-True hardware-accurate pure-C / CUDA Game Boy (DMG-01) emulator (`sizeof(CGbState) = 49,904 bytes`, shared read-only up to 2 MB `CGbRom` uploaded once to GPU global memory across all parallel consoles) executing genuine Sharp SM83 machine code:
-- **CPU**: Complete Sharp SM83 (all 256 base opcodes + all 256 `0xCB` bit/shift/rotate opcodes, exact `DAA`, `HALT` + HALT bug, `EI` 1-instruction delay, VBlank/STAT/Timer/Serial/Joypad interrupts, cycle-exact `HALT` fast-forward).
-- **Hardware & Bus**: 8 KB WRAM, 8 KB VRAM, 32 KB cartridge SRAM (4 × 8 KB banks), OAM + `$FF46` OAM DMA, HRAM, `$FF00` active-low joypad matrix, DIV/TIMA/TMA/TAC timer with overflow IRQ, 154-scanline × 456-dot PPU timing (LY/LYC/STAT/VBlank).
-- **Cartridge MBCs**: **ROM-only**, **MBC1**, **MBC2**, **MBC3 (incl. RTC)**, and **MBC5** — covers Pokemon Red/Blue/Yellow/Gold/Silver, Game Boy Tetris, Super Mario Land, Zelda: Link's Awakening, etc.
-- **Zero-ROM Out-of-the-Box**: Ships an original built-in assembled SM83 `.gb` ROM when no external `.gb` path is given, plus exact WRAM reward/exploration profiles (`pokemon_red` with `$D35E` map / `$D361-$D362` coords / `$D356` badges / `$D163` party + 2048-bit coordinate novelty bitset, `gb_tetris`, `mario_land`, `generic`) via `--env.rom=/path/to/pokemon_red.gb` or `GB_ROM_PATH`.
+True hardware-accurate pure-C / CUDA Game Boy & Game Boy Color (DMG-01 + CGB-001) emulator (`sizeof(CGbState) = 82,816 bytes`, shared read-only up to 2 MB `CGbRom` uploaded once to GPU global memory across all parallel consoles) executing genuine Sharp SM83 machine code:
+- **CPU**: Complete Sharp SM83 (all 256 base opcodes + all 256 `0xCB` bit/shift/rotate opcodes, exact `DAA`, `HALT` + HALT bug, `EI` 1-instruction delay, VBlank/STAT/Timer/Serial/Joypad interrupts, cycle-exact `HALT` fast-forward, **CGB double-speed `KEY1` + `STOP` 8.388 MHz mode**).
+- **Hardware & Bus**: **32 KB banked CGB WRAM** (`$FF70` SVBK, 8 × 4 KB banks), **16 KB banked CGB VRAM** (`$FF4F` VBK, 2 × 8 KB banks), 32 KB cartridge SRAM (4 × 8 KB banks), **CGB GDMA/HDMA** (`$FF51-$FF55`), **CGB BG/OBJ Palette RAM** (`$FF68-$FF6B`), OAM + `$FF46` OAM DMA, HRAM, `$FF00` active-low joypad matrix, DIV/TIMA/TMA/TAC timer with overflow IRQ, 154-scanline × 456-dot PPU timing (LY/LYC/STAT/VBlank), authentic DMG (`A=0x01`) & CGB (`A=0x11`) post-boot-ROM state.
+- **Cartridge MBCs**: **ROM-only**, **MBC1**, **MBC2**, **MBC3 (incl. RTC)**, and **MBC5** — covers Pokémon Red/Blue/Yellow/Gold/Silver/**Crystal**, Game Boy Tetris, Super Mario Land, Zelda: Link's Awakening DX, etc.
+- **Zero-ROM Out-of-the-Box**: Ships an original built-in assembled SM83 `.gb` ROM when no external `.gb`/`.gbc` path is given, plus exact WRAM reward/exploration profiles (`pokemon_red`, **`pokemon_crystal`** with Johto+Kanto 16-badge & natural Qwilfish `#211`/`0xD3` solo-run tracker, `gb_tetris`, `mario_land`, `generic`) via `--env.rom=/path/to/game.gbc` or `GB_ROM_PATH`.
 
 ```bash
 cp -r ocean/gb /path/to/PufferLib/ocean/ && cp config/gb.ini /path/to/PufferLib/config/
 bash build.sh gb puffer_gb_gpu --cu
 # Built-in assembled SM83 ROM:
 ./puffer_gb_gpu.gpu train --vec.total_agents=8192 --train.horizon=32
-# Or any real external .gb ROM (not included):
-GB_ROM_PATH=/path/to/pokemon_red.gb ./puffer_gb_gpu.gpu train --env.profile=pokemon_red --vec.total_agents=8192
+# Or any real external .gb/.gbc ROM (not included):
+GB_ROM_PATH=/path/to/pokemon_crystal.gbc ./puffer_gb_gpu.gpu train --env.profile=pokemon_crystal --vec.total_agents=8192
 ```
 
 ---
@@ -397,4 +399,34 @@ Pure-C / CUDA molecular design suite (`sizeof(CBioState) = 208 bytes`) with exac
 cp -r ocean/bio /path/to/PufferLib/ocean/ && cp config/bio.ini /path/to/PufferLib/config/
 bash build.sh bio puffer_bio_gpu --cu
 ./puffer_bio_gpu.gpu train --env.scenario=hp2d_fold --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 29. Hardware Game Boy Advance Emulator — ARM7TDMI (`ocean/gba/`)
+
+True hardware-accurate pure-C / CUDA Game Boy Advance emulator (`sizeof(CGbaState) = 462,336 bytes`, shared read-only up to **32 MB** `CGbaRom` uploaded once to GPU global memory across all parallel consoles) executing genuine 32-bit ARMv4T + 16-bit Thumb machine code:
+- **CPU**: Complete **ARM7TDMI** (all 32-bit ARM Data Processing, barrel shifter, `MUL`/`MLA`/`UMULL`/`SMULL`, `LDR`/`STR`/`LDRH`/`LDRSB`/`LDRSH`, `LDM`/`STM`, `SWP`, `MRS`/`MSR`, `B`/`BL`/`BX` ARM↔Thumb mode switching, banked IRQ/SVC/ABT/UND registers + all 19 16-bit Thumb instruction formats).
+- **Hardware & HLE BIOS**: 256 KB EWRAM, 32 KB IWRAM, 96 KB VRAM, 1 KB Palette RAM, 1 KB OAM, 64 KB Flash/SRAM, 4 DMA channels (immediate/VBlank/HBlank), 4 prescaled/cascaded Timers with IRQ, 228-scanline PPU timing, active-low `KEYINPUT`, built-in HLE BIOS SWIs (`Halt`, `VBlankIntrWait` fast-forward, `Div`, `Sqrt`, `CpuSet`, `CpuFastSet`, `LZ77UnCompWram/Vram` — zero copyrighted BIOS needed!).
+- **Zero-ROM Out-of-the-Box**: Ships an original built-in assembled ARM+Thumb GBA ROM (with real ARM VBlank IRQ + DMA3 OAM copy + Thumb gameplay loop), plus external `.gba` ROM loader (`--env.rom=/path/to/game.gba` or `GBA_ROM_PATH`) and RAM-watch profiles (`pokemon_emerald`, `pokemon_firered`, `advance_wars`, `generic`).
+
+```bash
+cp -r ocean/gba /path/to/PufferLib/ocean/ && cp config/gba.ini /path/to/PufferLib/config/
+bash build.sh gba puffer_gba_gpu --cu
+./puffer_gba_gpu.gpu train --vec.total_agents=4096 --train.horizon=32
+```
+
+---
+
+## 30. Hardware SNES Emulator — WDC 65C816 (`ocean/snes/`)
+
+True hardware-accurate pure-C / CUDA Super Nintendo emulator (`sizeof(CSnesState) = 231,072 bytes`, shared read-only up to **6 MB** `CSnesRom` uploaded once to GPU global memory across all parallel consoles) executing genuine WDC 65C816 machine code:
+- **CPU**: Complete **WDC 65C816** (Emulation 6502 + Native 16-bit modes via `XCE`/`REP`/`SEP`, dynamic 8/16-bit `M`/`X` register widths, 24-bit Program/Data Bank + Direct Page + Stack-Relative + Long/Indirect addressing, `MVN`/`MVP` block moves, binary & BCD `ADC`/`SBC`, `WAI` cycle-exact VBlank fast-forward).
+- **Hardware & Bus**: 128 KB WRAM, 64 KB VRAM, 32 KB Battery SRAM, 512 B CGRAM, 544 B OAM, 8-channel General-Purpose DMA (`$420B`/`$4300-$437F`), hardware 8×8 multiply & 16÷8 divide (`$4202-$4206`), Auto-Joypad 12-button SNES controller (`$4218-$4219`), 262-scanline NTSC NMI/IRQ timing, auto-stripping of 512-byte `.smc` headers & automatic **LoROM / HiROM** detection.
+- **Zero-ROM Out-of-the-Box**: Ships an original built-in assembled 65C816 Native 16-bit LoROM cartridge (with VBlank NMI + DMA Ch-0 OAM + `WAI`), plus external `.sfc`/`.smc` loader (`--env.rom=/path/to/smw.sfc` or `SNES_ROM_PATH`) and profiles (`smw`, `alttp`, `super_metroid`, `generic`).
+
+```bash
+cp -r ocean/snes /path/to/PufferLib/ocean/ && cp config/snes.ini /path/to/PufferLib/config/
+bash build.sh snes puffer_snes_gpu --cu
+./puffer_snes_gpu.gpu train --vec.total_agents=4096 --train.horizon=32
 ```

@@ -324,7 +324,14 @@ CGB_HD_NOINLINE uint32_t cgb_cpu_step(CGbState* s, const CGbRom* rom) {
                 cyc = 4;
                 break;
             }
-            case 0x10: (void)cgb_fetch8(s, rom); cyc = 4; break; // STOP
+            case 0x10: // STOP (also triggers CGB double-speed switch if KEY1 bit 0 armed!)
+                (void)cgb_fetch8(s, rom);
+                if (s->cgb_mode && (s->io[0x4D] & 0x01)) {
+                    s->cgb_double_speed ^= 1;
+                    s->io[0x4D] &= (uint8_t)~0x01;
+                }
+                cyc = 4;
+                break;
             case 0x11: cgb_set_de(c, cgb_fetch16(s, rom)); cyc = 12; break;
             case 0x12: cgb_write8(s, rom, cgb_get_de(c), c->a); cyc = 8; break;
             case 0x13: cgb_set_de(c, (uint16_t)(cgb_get_de(c) + 1)); cyc = 8; break;
@@ -467,23 +474,24 @@ CGB_HD_NOINLINE uint32_t cgb_cpu_step(CGbState* s, const CGbRom* rom) {
     return cyc;
 }
 
-// Run exactly 1 DMG frame (70224 T-cycles) with cycle-exact HALT fast-forward!
+// Run exactly 1 DMG/CGB frame (70224 PPU dots; 140448 CPU T-cycles in CGB double-speed) with HALT fast-forward!
 CGB_HD_NOINLINE void cgb_run_frame(CGbState* s, const CGbRom* rom) {
-    uint32_t target = CGB_FRAME_CYCLES;
+    uint32_t target = s->cgb_double_speed ? (CGB_FRAME_CYCLES * 2u) : CGB_FRAME_CYCLES;
     uint32_t elapsed = 0;
 
     #pragma unroll 1
     while (elapsed < target) {
         // Cycle-exact HALT fast-forward: jump directly to next VBlank/STAT/Timer event or frame end
-        if (s->cpu.halted && ((s->ie & s->io[0x0F] & 0x1F) == 0)) {
+        if (s->cpu.halted && !s->hdma_active && ((s->ie & s->io[0x0F] & 0x1F) == 0)) {
             uint32_t rem = target - elapsed;
             uint32_t jump = rem;
+            uint32_t mul = s->cgb_double_speed ? 2u : 1u;
             if (s->io[0x40] & 0x80) {
                 if (s->ie & CGB_INT_STAT) {
-                    uint32_t to_line = (uint32_t)(CGB_DOTS_PER_LINE - s->ppu_dot);
+                    uint32_t to_line = (uint32_t)(CGB_DOTS_PER_LINE - s->ppu_dot) * mul;
                     if (to_line < jump) jump = to_line;
                 } else if ((s->ie & CGB_INT_VBLANK) && s->ppu_ly < CGB_LINES_VISIBLE) {
-                    uint32_t to_vb = (uint32_t)(CGB_LINES_VISIBLE - s->ppu_ly) * CGB_DOTS_PER_LINE - s->ppu_dot;
+                    uint32_t to_vb = ((uint32_t)(CGB_LINES_VISIBLE - s->ppu_ly) * CGB_DOTS_PER_LINE - s->ppu_dot) * mul;
                     if (to_vb < jump) jump = to_vb;
                 }
             }
@@ -499,14 +507,14 @@ CGB_HD_NOINLINE void cgb_run_frame(CGbState* s, const CGbRom* rom) {
                 if (to_ovf < jump) jump = to_ovf;
             }
             if (jump < 4) jump = 4;
-            cgb_tick_hw(s, jump);
+            cgb_tick_hw(s, rom, jump);
             s->cpu.total_cycles += jump;
             elapsed += jump;
             continue;
         }
 
         uint32_t cyc = cgb_cpu_step(s, rom);
-        cgb_tick_hw(s, cyc);
+        cgb_tick_hw(s, rom, cyc);
         s->cpu.total_cycles += cyc;
         elapsed += cyc;
     }

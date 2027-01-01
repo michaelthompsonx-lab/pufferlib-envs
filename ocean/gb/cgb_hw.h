@@ -56,7 +56,8 @@ CGB_HD_NOINLINE uint8_t cgb_read8(const CGbState* s, const CGbRom* rom, uint16_t
         return (off < rom->rom_size) ? rom->rom[off] : 0xFF;
     }
     if (addr < 0xA000) {
-        return s->vram[addr - 0x8000];
+        uint32_t vbank = s->cgb_mode ? (uint32_t)(s->cgb_vram_bank & 1u) : 0u;
+        return s->vram[(vbank << 13) | (addr & 0x1FFF)];
     }
     if (addr < 0xC000) {
         if (!s->mbc_ram_en) return 0xFF;
@@ -76,11 +77,19 @@ CGB_HD_NOINLINE uint8_t cgb_read8(const CGbState* s, const CGbRom* rom, uint16_t
         }
         return s->eram[(rbank << 13) | (addr & 0x1FFF)];
     }
-    if (addr < 0xE000) {
+    if (addr < 0xD000) {
         return s->wram[addr - 0xC000];
     }
+    if (addr < 0xE000) {
+        uint32_t wbank = s->cgb_mode ? (uint32_t)(s->cgb_wram_bank ? (s->cgb_wram_bank & 7u) : 1u) : 1u;
+        return s->wram[(wbank << 12) | (addr & 0x0FFF)];
+    }
+    if (addr < 0xF000) {
+        return s->wram[addr - 0xE000]; // Echo RAM bank 0
+    }
     if (addr < 0xFE00) {
-        return s->wram[addr - 0xE000]; // Echo RAM
+        uint32_t wbank = s->cgb_mode ? (uint32_t)(s->cgb_wram_bank ? (s->cgb_wram_bank & 7u) : 1u) : 1u;
+        return s->wram[(wbank << 12) | (addr & 0x0FFF)]; // Echo RAM switchable bank
     }
     if (addr < 0xFEA0) {
         return s->oam[addr - 0xFE00];
@@ -100,6 +109,19 @@ CGB_HD_NOINLINE uint8_t cgb_read8(const CGbState* s, const CGbRom* rom, uint16_t
                 return (uint8_t)(0x80 | (s->io[0x41] & 0x78) | lyc_eq | mode);
             }
             case 0x44: return s->ppu_ly;
+            case 0x4D: // CGB KEY1 speed switch
+                return s->cgb_mode ? (uint8_t)((s->cgb_double_speed ? 0x80 : 0x00) | 0x7E | (s->io[0x4D] & 0x01)) : 0xFF;
+            case 0x4F: // CGB VBK VRAM bank
+                return s->cgb_mode ? (uint8_t)(0xFE | (s->cgb_vram_bank & 1u)) : 0xFF;
+            case 0x55: // CGB HDMA5
+                if (!s->cgb_mode) return 0xFF;
+                return s->hdma_active ? (uint8_t)((s->hdma_blocks > 0 ? s->hdma_blocks - 1 : 0) & 0x7F) : 0xFF;
+            case 0x69: // CGB BCPD
+                return s->cgb_mode ? s->bg_pal[s->io[0x68] & 0x3F] : 0xFF;
+            case 0x6B: // CGB OCPD
+                return s->cgb_mode ? s->obj_pal[s->io[0x6A] & 0x3F] : 0xFF;
+            case 0x70: // CGB SVBK WRAM bank
+                return s->cgb_mode ? (uint8_t)(0xF8 | (s->cgb_wram_bank & 7u)) : 0xFF;
             default:   return s->io[reg];
         }
     }
@@ -113,6 +135,17 @@ CGB_HD void cgb_oam_dma(CGbState* s, const CGbRom* rom, uint8_t page) {
     uint16_t base = (uint16_t)page << 8;
     for (int i = 0; i < 160; ++i) {
         s->oam[i] = cgb_read8(s, rom, (uint16_t)(base + i));
+    }
+}
+
+// Transfer one 16-byte CGB GDMA/HDMA block into active VRAM bank
+CGB_HD void cgb_hdma_transfer_block(CGbState* s, const CGbRom* rom) {
+    uint32_t vbank = (uint32_t)(s->cgb_vram_bank & 1u);
+    for (int i = 0; i < 16; ++i) {
+        uint8_t b = cgb_read8(s, rom, s->hdma_src);
+        s->vram[(vbank << 13) | (s->hdma_dst & 0x1FFF)] = b;
+        s->hdma_src++;
+        s->hdma_dst = (uint16_t)((s->hdma_dst + 1) & 0x1FFF);
     }
 }
 
@@ -183,7 +216,8 @@ CGB_HD_NOINLINE void cgb_write8(CGbState* s, const CGbRom* rom, uint16_t addr, u
         return;
     }
     if (addr < 0xA000) {
-        s->vram[addr - 0x8000] = val;
+        uint32_t vbank = s->cgb_mode ? (uint32_t)(s->cgb_vram_bank & 1u) : 0u;
+        s->vram[(vbank << 13) | (addr & 0x1FFF)] = val;
         return;
     }
     if (addr < 0xC000) {
@@ -205,12 +239,22 @@ CGB_HD_NOINLINE void cgb_write8(CGbState* s, const CGbRom* rom, uint16_t addr, u
         s->eram[(rbank << 13) | (addr & 0x1FFF)] = val;
         return;
     }
-    if (addr < 0xE000) {
+    if (addr < 0xD000) {
         s->wram[addr - 0xC000] = val;
         return;
     }
-    if (addr < 0xFE00) {
+    if (addr < 0xE000) {
+        uint32_t wbank = s->cgb_mode ? (uint32_t)(s->cgb_wram_bank ? (s->cgb_wram_bank & 7u) : 1u) : 1u;
+        s->wram[(wbank << 12) | (addr & 0x0FFF)] = val;
+        return;
+    }
+    if (addr < 0xF000) {
         s->wram[addr - 0xE000] = val;
+        return;
+    }
+    if (addr < 0xFE00) {
+        uint32_t wbank = s->cgb_mode ? (uint32_t)(s->cgb_wram_bank ? (s->cgb_wram_bank & 7u) : 1u) : 1u;
+        s->wram[(wbank << 12) | (addr & 0x0FFF)] = val;
         return;
     }
     if (addr < 0xFEA0) {
@@ -252,6 +296,53 @@ CGB_HD_NOINLINE void cgb_write8(CGbState* s, const CGbRom* rom, uint16_t addr, u
                 s->io[0x46] = val;
                 cgb_oam_dma(s, rom, val);
                 break;
+            case 0x4D: // CGB KEY1 arm speed switch
+                if (s->cgb_mode) s->io[0x4D] = (s->io[0x4D] & 0xFE) | (val & 0x01);
+                break;
+            case 0x4F: // CGB VBK VRAM bank select
+                if (s->cgb_mode) s->cgb_vram_bank = val & 0x01;
+                break;
+            case 0x51: s->io[0x51] = val; s->hdma_src = (uint16_t)(((uint16_t)val << 8) | (s->hdma_src & 0x00F0)); break;
+            case 0x52: s->io[0x52] = val & 0xF0; s->hdma_src = (uint16_t)((s->hdma_src & 0xFF00) | (val & 0xF0)); break;
+            case 0x53: s->io[0x53] = val & 0x1F; s->hdma_dst = (uint16_t)(((uint16_t)(val & 0x1F) << 8) | (s->hdma_dst & 0x00F0)); break;
+            case 0x54: s->io[0x54] = val & 0xF0; s->hdma_dst = (uint16_t)((s->hdma_dst & 0x1F00) | (val & 0xF0)); break;
+            case 0x55: // CGB GDMA / HDMA trigger
+                if (s->cgb_mode) {
+                    if (s->hdma_active && !(val & 0x80)) {
+                        s->hdma_active = 0; // Terminate active HBlank DMA
+                    } else if (val & 0x80) {
+                        s->hdma_active = 1;
+                        s->hdma_blocks = (uint8_t)((val & 0x7F) + 1);
+                    } else {
+                        int blocks = (int)(val & 0x7F) + 1;
+                        for (int b = 0; b < blocks; ++b) cgb_hdma_transfer_block(s, rom);
+                        s->hdma_active = 0;
+                        s->hdma_blocks = 0;
+                    }
+                }
+                break;
+            case 0x68: if (s->cgb_mode) s->io[0x68] = val; break;
+            case 0x69:
+                if (s->cgb_mode) {
+                    uint8_t idx = s->io[0x68] & 0x3F;
+                    s->bg_pal[idx] = val;
+                    if (s->io[0x68] & 0x80) s->io[0x68] = (uint8_t)(0x80 | ((idx + 1) & 0x3F));
+                }
+                break;
+            case 0x6A: if (s->cgb_mode) s->io[0x6A] = val; break;
+            case 0x6B:
+                if (s->cgb_mode) {
+                    uint8_t idx = s->io[0x6A] & 0x3F;
+                    s->obj_pal[idx] = val;
+                    if (s->io[0x6A] & 0x80) s->io[0x6A] = (uint8_t)(0x80 | ((idx + 1) & 0x3F));
+                }
+                break;
+            case 0x70: // CGB SVBK WRAM bank select (0 maps to bank 1)
+                if (s->cgb_mode) {
+                    uint8_t wb = val & 0x07;
+                    s->cgb_wram_bank = wb ? wb : 1;
+                }
+                break;
             default:
                 s->io[reg] = val;
                 break;
@@ -276,9 +367,9 @@ CGB_HD void cgb_write16(CGbState* s, const CGbRom* rom, uint16_t addr, uint16_t 
     cgb_write8(s, rom, (uint16_t)(addr + 1), (uint8_t)(val >> 8));
 }
 
-// Advance DMG Timer (DIV / TIMA / TMA / TAC) and PPU (LY / LYC / STAT / VBlank)
-CGB_HD void cgb_tick_hw(CGbState* s, uint32_t t_cycles) {
-    // 1. Timer: DIV & TIMA
+// Advance DMG/CGB Timer (DIV / TIMA / TMA / TAC), PPU (LY / LYC / STAT / VBlank), and CGB HBlank DMA
+CGB_HD void cgb_tick_hw(CGbState* s, const CGbRom* rom, uint32_t t_cycles) {
+    // 1. Timer: DIV & TIMA (runs at 2x speed in CGB double-speed mode!)
     uint16_t old_div = s->div_counter;
     uint16_t new_div = (uint16_t)(old_div + t_cycles);
     s->div_counter = new_div;
@@ -306,12 +397,15 @@ CGB_HD void cgb_tick_hw(CGbState* s, uint32_t t_cycles) {
         }
     }
 
-    // 2. PPU timing (if LCD enabled)
+    // 2. PPU timing (if LCD enabled; PPU stays at 1x speed even in CGB double-speed mode)
     if (!(s->io[0x40] & 0x80)) {
         return;
     }
 
-    uint32_t dot = (uint32_t)s->ppu_dot + t_cycles;
+    uint32_t ppu_cyc = s->cgb_double_speed ? (t_cycles >> 1) : t_cycles;
+    if (ppu_cyc == 0) ppu_cyc = 1;
+    uint8_t old_mode = s->ppu_mode;
+    uint32_t dot = (uint32_t)s->ppu_dot + ppu_cyc;
     if (dot >= CGB_DOTS_PER_LINE) {
         uint32_t lines = dot / CGB_DOTS_PER_LINE;
         dot %= CGB_DOTS_PER_LINE;
@@ -332,6 +426,13 @@ CGB_HD void cgb_tick_hw(CGbState* s, uint32_t t_cycles) {
         s->ppu_mode = 3;
     } else {
         s->ppu_mode = 0;
+    }
+
+    // CGB HBlank DMA: transfer 16 bytes on entering Mode 0 on a visible scanline
+    if (s->hdma_active && rom && s->ppu_ly < CGB_LINES_VISIBLE && old_mode != 0 && s->ppu_mode == 0) {
+        cgb_hdma_transfer_block(s, rom);
+        if (s->hdma_blocks > 0) s->hdma_blocks--;
+        if (s->hdma_blocks == 0) s->hdma_active = 0;
     }
 
     // STAT interrupt (rising edge of OR of enabled sources)

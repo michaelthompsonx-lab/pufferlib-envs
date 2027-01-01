@@ -414,6 +414,8 @@ static inline int cgb_load_gb_file(const char* path, CGbRom* out) {
     }
     uint8_t ram_code = out->rom[0x0149];
     out->ram_banks = (ram_code == 0x03) ? 4 : (ram_code == 0x02 ? 1 : 0);
+    uint8_t cgb_flag = out->rom[0x0143];
+    out->is_cgb = (cgb_flag == 0x80 || cgb_flag == 0xC0) ? 1 : 0;
     out->is_builtin = 0;
     return 1;
 }
@@ -421,6 +423,7 @@ static inline int cgb_load_gb_file(const char* path, CGbRom* out) {
 static inline uint8_t cgb_profile_from_name(const char* name) {
     if (!name || !name[0]) return CGB_PROF_BUILTIN;
     if (strcmp(name, "pokemon_red") == 0 || strcmp(name, "pokemon") == 0) return CGB_PROF_POKEMON_RED;
+    if (strcmp(name, "pokemon_crystal") == 0 || strcmp(name, "crystal") == 0 || strcmp(name, "qwilfish_crystal") == 0) return CGB_PROF_POKEMON_CRYSTAL;
     if (strcmp(name, "gb_tetris") == 0 || strcmp(name, "tetris") == 0)    return CGB_PROF_TETRIS;
     if (strcmp(name, "mario_land") == 0 || strcmp(name, "mario") == 0)    return CGB_PROF_MARIO_LAND;
     if (strcmp(name, "generic") == 0)                                     return CGB_PROF_GENERIC;
@@ -464,15 +467,28 @@ CGB_HD_NOINLINE void cgb_reset(CGbState* s, const CGbRom* rom, uint32_t seed, ui
     s->frameskip = frameskip > 0 ? frameskip : 4;
     s->max_steps = 512;
 
-    // Authentic DMG-01 post-boot-ROM register state (Pan Docs)
-    s->cpu.a = 0x01;
-    s->cpu.f = 0xB0;
-    s->cpu.b = 0x00;
-    s->cpu.c = 0x13;
-    s->cpu.d = 0x00;
-    s->cpu.e = 0xD8;
-    s->cpu.h = 0x01;
-    s->cpu.l = 0x4D;
+    // Authentic DMG-01 / CGB-001 post-boot-ROM register state (Pan Docs)
+    s->cgb_mode = rom->is_cgb ? 1 : 0;
+    s->cgb_wram_bank = 1;
+    if (s->cgb_mode) {
+        s->cpu.a = 0x11; // Critical: Pokemon Crystal checks A == 0x11 for GBC!
+        s->cpu.f = 0x80;
+        s->cpu.b = 0x00;
+        s->cpu.c = 0x00;
+        s->cpu.d = 0xFF;
+        s->cpu.e = 0x56;
+        s->cpu.h = 0x00;
+        s->cpu.l = 0x0D;
+    } else {
+        s->cpu.a = 0x01;
+        s->cpu.f = 0xB0;
+        s->cpu.b = 0x00;
+        s->cpu.c = 0x13;
+        s->cpu.d = 0x00;
+        s->cpu.e = 0xD8;
+        s->cpu.h = 0x01;
+        s->cpu.l = 0x4D;
+    }
     s->cpu.sp = 0xFFFE;
     s->cpu.pc = 0x0100;
     s->div_counter = 0xABCC;
@@ -514,6 +530,14 @@ CGB_HD_NOINLINE void cgb_reset(CGbState* s, const CGbRom* rom, uint32_t seed, ui
         uint32_t key = ((uint32_t)s->wram[0x135E] << 16) |
                        ((uint32_t)s->wram[0x1361] << 8)  |
                         (uint32_t)s->wram[0x1362];
+        cgb_mark_visited(s, key);
+    } else if (s->profile == CGB_PROF_POKEMON_CRYSTAL) {
+        // Authentic Pokemon Crystal (US) WRAM bank 1 ($D000-$DFFF -> wram[0x1000..0x1FFF])
+        s->prev_map_id = (uint8_t)((s->wram[0x1CB5] << 4) ^ s->wram[0x1CB6]);
+        s->prev_badges = s->wram[0x157C];       // wJohtoBadges ($D57C)
+        s->prev_badges_kanto = s->wram[0x157D]; // wKantoBadges ($D57D)
+        uint32_t key = ((uint32_t)s->wram[0x1CB5] << 20) | ((uint32_t)s->wram[0x1CB6] << 12) |
+                       ((uint32_t)s->wram[0x1CB7] << 6)  |  (uint32_t)(s->wram[0x1CB8] & 0x3F);
         cgb_mark_visited(s, key);
     } else {
         s->prev_metric = 0.0f;
@@ -592,6 +616,37 @@ CGB_HD_NOINLINE float cgb_step(CGbState* s, const CGbRom* rom, int action, int* 
             s->prev_metric = lvl_sum;
         }
         if (s->step_count >= s->max_steps) done = 1;
+    } else if (s->profile == CGB_PROF_POKEMON_CRYSTAL) {
+        // Authentic Pokemon Crystal (US) WRAM + Natural Qwilfish (#211 = 0xD3) Solo-Run Tracker!
+        // $DCB5 wMapGroup, $DCB6 wMapNumber, $DCB7 wYCoord, $DCB8 wXCoord
+        // $D57C wJohtoBadges, $D57D wKantoBadges, $DCD7 wPartyCount, $DCD8..$DCDD wPartySpecies
+        uint8_t mg = s->wram[0x1CB5], mn = s->wram[0x1CB6];
+        uint8_t y  = s->wram[0x1CB7], x  = s->wram[0x1CB8];
+        uint8_t jb = s->wram[0x157C], kb = s->wram[0x157D];
+        uint32_t key = ((uint32_t)mg << 20) | ((uint32_t)mn << 12) | ((uint32_t)y << 6) | (uint32_t)(x & 0x3F);
+        if (cgb_mark_visited(s, key)) reward += 0.05f;
+        uint8_t mtag = (uint8_t)((mg << 4) ^ mn);
+        if (mtag != s->prev_map_id) { reward += 0.5f; s->prev_map_id = mtag; }
+        int dj = __builtin_popcount((unsigned)jb) - __builtin_popcount((unsigned)s->prev_badges);
+        int dk = __builtin_popcount((unsigned)kb) - __builtin_popcount((unsigned)s->prev_badges_kanto);
+        if (dj > 0) { reward += 5.0f * (float)dj; s->prev_badges = jb; }
+        if (dk > 0) { reward += 5.0f * (float)dk; s->prev_badges_kanto = kb; }
+        uint8_t pcnt = s->wram[0x1CD7]; if (pcnt > 6) pcnt = 6;
+        uint8_t has_qwil = 0;
+        float lvl_sum = 0.0f;
+        for (int i = 0; i < pcnt; ++i) {
+            if (s->wram[0x1CD8 + i] == 0xD3u) has_qwil = 1; // Species 0xD3 = Qwilfish (#211)!
+            lvl_sum += (float)s->wram[0x1CFE + i * 0x30];
+        }
+        if (has_qwil && !s->prev_qwilfish) {
+            reward += 10.0f; // Caught Qwilfish naturally!
+            s->prev_qwilfish = 1;
+        }
+        if (lvl_sum > s->prev_metric) {
+            reward += 0.5f * (lvl_sum - s->prev_metric);
+            s->prev_metric = lvl_sum;
+        }
+        if (s->step_count >= s->max_steps) done = 1;
     } else if (s->profile == CGB_PROF_TETRIS) {
         // Authentic Game Boy Tetris WRAM ($C0A0..$C0A2 BCD score, $FF9E lines)
         uint32_t sc = (uint32_t)s->wram[0x00A0] + ((uint32_t)s->wram[0x00A1] << 8) + ((uint32_t)s->wram[0x00A2] << 16);
@@ -632,6 +687,12 @@ CGB_HD void cgb_extract_obs_f32(const CGbState* s, float* out) {
         for (int i = 0; i < 32; ++i) out[k++] = (float)s->wram[0x1350 + i] * inv255;
         for (int i = 0; i < 32; ++i) out[k++] = (float)s->wram[0x1160 + i] * inv255;
         for (int i = 0; i < 32; ++i) out[k++] = (float)s->wram[0x1050 + i] * inv255;
+        for (int i = 0; i < 32; ++i) out[k++] = (float)s->hram[i] * inv255;
+    } else if (s->profile == CGB_PROF_POKEMON_CRYSTAL) {
+        // Key Pokemon Crystal WRAM bytes (Johto/Kanto map, coords, badges, party, Qwilfish)
+        for (int i = 0; i < 32; ++i) out[k++] = (float)s->wram[0x1CB0 + i] * inv255;
+        for (int i = 0; i < 32; ++i) out[k++] = (float)s->wram[0x1CD0 + i] * inv255;
+        for (int i = 0; i < 32; ++i) out[k++] = (float)s->wram[0x1570 + i] * inv255;
         for (int i = 0; i < 32; ++i) out[k++] = (float)s->hram[i] * inv255;
     } else {
         // 64 WRAM ($C000..$C03F) + 64 HRAM ($FF80..$FFBF) = 128 floats
