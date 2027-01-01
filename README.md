@@ -8,6 +8,7 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 |---|---:|---|---:|---:|
 | **[Atari 2600 / ALE](ocean/ale/)** | **104/104** official games (incl. Atari-57) | 104/104 byte-exact vs official ALE (CPU & GPU) | — | **909.6K** (3.64M Atari FPS, `N=16384`) |
 | **[MiniGrid + BabyAI](ocean/minigrid/)** | **36** procedural tasks + `"all"` multi-task | 36/36 GPU vs CPU bit-exact + ASan/UBSan clean | **233M–296M** | **10.4M steady / 14.0M peak** (`N=16384`) |
+| **[ControlGym PDE & Fluid Control](ocean/pde/)** | **8** nonlinear 1D/2D spectral PDEs (incl. 2D Navier-Stokes) | 8/8 FP64 DFT (`<6.2e-6`) + CUTLASS 3.9.2 / 3xTF32 (`<5e-4`) | **43.5M–73.0M** | **7.8M–8.4M** (`N=16384`, 8-dim continuous) |
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -16,7 +17,7 @@ Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** 
 ## 1. Atari 2600 / ALE (`ocean/ale/`)
 
 Pure-C / CUDA 6507 + TIA + PIA + bank-switching Atari 2600 emulator supporting all 104 official ALE ROMs:
-- **Warp-Cooperative Scanline Lockstep** (`cale_cpu.h`): aligns active warp lanes at every 76-cycle scanline boundary (`STA WSYNC`), eliminating SIMT opcode divergence during display kernels.
+- **Warp-Cooperative Scanline Lockstep** (`cale_cpu.h`): aligns active warp lanes at every 76-cycle Atari scanline boundary (`STA WSYNC`), eliminating SIMT opcode divergence during display kernels.
 - **Compact 2-Step 6507 Decoder + `__launch_bounds__(128, 8)`**: caps registers at 64/thread for 1,024 resident threads/SM.
 - **Zero-Table SWAR TIA & Headless Fast Paths** (`cale_tia.h`): register bitmath collision detection, 32-bit integer paddle timing, and O(1) VBLANK/empty-scanline skipping.
 - **Flat 752-byte `CAleState` & O(1) GPU Reset Pool**: instant `memcpy` snapshots and zero-stall episode resets on GPU.
@@ -95,4 +96,53 @@ bash build.sh minigrid puffer_minigrid_gpu --cu
 bash build.sh minigrid puffer_minigrid
 ./puffer_minigrid.gpu train --env.task=empty_8x8
 ```
-Switch tasks at runtime with `--env.task=<name>` or `--env.task=all` for uniform 36-task multi-task training.
+
+---
+
+## 3. ControlGym PDE & Fluid Control (`ocean/pde/`)
+
+Pure-C / CUDA **Tensor Core (`3xTF32` PTX `mma.sync.aligned.m16n8k8`)** implicit-explicit (IMEX) spectral PDE control suite with 8 continuous Gaussian control actuators and 72-float state/diagnostic observations:
+- **8 Nonlinear PDE & Fluid Control Tasks**:
+  - `burgers`: 1D Viscous Burgers' shock stabilization
+  - `ks`: 1D Kuramoto-Sivashinsky spatiotemporal chaos (`L=22`, stiff 4th-order $-\partial_{xx}-\partial_{xxxx}$)
+  - `allen_cahn`: 1D Allen-Cahn bistable phase-field reaction-diffusion
+  - `conv_diff`: 1D exponentially unstable advection-diffusion-reaction profile tracking
+  - `wave`: 1D nonlinear Sine-Gordon damped wave suppression
+  - `fisher_kpp`: 1D Fisher-KPP nonlinear traveling-wave suppression
+  - `ginzburg_landau`: 1D Complex Ginzburg-Landau defect turbulence (32 complex sites)
+  - `ns2d`: 2D Incompressible Kolmogorov-forced Navier-Stokes vorticity-streamfunction control (exact 2D spectral Poisson inverse + implicit viscous solve on Tensor Cores)
+- **Zero-Dependency Fused Tensor Core IMEX Solver (`cpde_gpu.cuh`)**:
+  - Precomputes exact periodic spectral residual resolvents $\Delta R = (I - \Delta t L)^{-1} - I$ (and 2D Poisson inverse $P = (-\nabla^2)^+$) in FP64.
+  - Keeps $\Delta R$ and live 16-env warp tiles resident in `__shared__` memory across all inner IMEX substeps (zero global round-trips between substeps).
+  - Executes `u_new = rhs + 3xTF32_MMA(rhs, dR^T)` on Ampere Tensor Cores with full FP32 accuracy (`< 5e-4` vs CPU FP32 & CUTLASS 3.9.2 `OpMultiplyAddFastF32`, and `< 6.2e-6` CPU vs independent FP64 spectral DFT).
+
+### Benchmarks (RTX 3080 Ti, `N=16384`, 4 IMEX Substeps/Step, `bf16` Obs)
+
+| Task | CPU 1T (C) | CUTLASS 3.9.2 TF32 | Fused PTX 3xTF32 TC | PufferLib GPU PPO (`N=16384`) |
+|---|---:|---:|---:|---:|
+| `burgers` | 142.9K | 69.29M | **63.66M** (445x) | **8.0M–8.4M** |
+| `ks` (Kuramoto-Sivashinsky) | 142.4K | 67.61M | **60.58M** (425x) | — |
+| `allen_cahn` | 143.7K | 65.72M | **70.30M** (489x) | — |
+| `conv_diff` | 144.8K | 67.84M | **73.03M** (504x) | — |
+| `wave` (Sine-Gordon) | 69.0K | 35.46M | **43.45M** (629x) | — |
+| `fisher_kpp` | 143.3K | 68.80M | **68.10M** (475x) | — |
+| `ginzburg_landau` | 141.4K | 69.54M | **63.38M** (448x) | — |
+| `ns2d` (2D Navier-Stokes) | 65.5K | 44.85M | **50.54M** (772x) | **7.8M–8.1M** |
+
+### Building & Training (ControlGym PDE)
+```bash
+cp -r ocean/pde /path/to/PufferLib/ocean/
+cp config/pde.ini /path/to/PufferLib/config/
+
+# CUDA GPU Tensor Core Build (Recommended)
+bash build.sh pde puffer_pde_gpu --cu
+./puffer_pde_gpu.gpu train \
+    --env.task=ns2d \
+    --vec.total_agents=16384 \
+    --train.horizon=32 \
+    --train.minibatch_size=131072
+
+# Multi-Threaded CPU Build
+bash build.sh pde puffer_pde
+./puffer_pde.gpu train --env.task=burgers
+```
