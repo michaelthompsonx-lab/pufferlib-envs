@@ -22,7 +22,11 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[ARC-AGI / ARCLE](ocean/arc/)** | **6** interactive grid synthesis families + `"all"` | 7/7 GPU vs CPU bit-exact (`errors=0`) | **65.4M–79.1M** | **10.5M–11.1M** (`N=16384`) |
 | **[MicroRTS / Lux AI](ocean/rts/)** | **4** full RTS scenarios (`bases_workers`, `combat_rush`, `fog_skirmish`, `lux_harvest`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **41.5M–55.2M** | **10.0M–11.8M** (`N=16384`) |
 | **[Procgen-16](ocean/procgen/)** | **16** procedural games (`coinrun`..`bossfight`) + `"all"` | 17/17 GPU vs CPU bit-exact (`errors=0`) | **46.2M–56.5M** | **10.7M–11.3M** (`N=16384`) |
-| **[NES & Game Boy Retro](ocean/retro/)** | **4** classics (`mario`, `tetris`, `zelda`, `pokemon`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **73.1M–88.6M** | **11.0M–11.2M** (`N=16384`) |
+| **[NES & Game Boy Retro (Native)](ocean/retro/)** | **4** zero-ROM classics (`mario`, `tetris`, `zelda`, `pokemon`) + `"all"` | 5/5 GPU vs CPU bit-exact (`errors=0`) | **73.1M–88.6M** | **11.0M–11.2M** (`N=16384`) |
+| **[Hardware NES Emulator (6502 + 2C02)](ocean/nes/)** | Real `.nes` ROMs (Mappers 0–4) + built-in 6502 ROM (`smb`, `zelda`, `tetris`, `generic`) | 6502 ALU/JMP/Mapper unit tests + GPU vs CPU byte-exact (`errors=0`) | **2.99M** (11.97M NES FPS) | **4.1M** (16.4M NES FPS, `N=16384`) |
+| **[Hardware Game Boy Emulator (SM83)](ocean/gb/)** | Real `.gb` ROMs (MBC0/1/2/3/5) + built-in SM83 ROM (`pokemon_red`, `gb_tetris`, `mario_land`, `generic`) | SM83 DAA/0xCB/Timer/MBC3 unit tests + GPU vs CPU byte-exact (`errors=0`) | **4.71M** (18.84M GB FPS) | **2.9M steady / 3.2M peak** (11.6M–12.8M GB FPS, `N=8192`) |
+
+> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, and `gb` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83) from real user-supplied `.bin`/`.nes`/`.gb` ROMs (with built-in original assembled test ROMs for `nes` and `gb` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 16 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -227,7 +231,7 @@ bash build.sh procgen puffer_procgen_gpu --cu
 
 ---
 
-## 17. NES & Game Boy Retro Classics (`ocean/retro/`)
+## 17. NES & Game Boy Retro Classics — Zero-ROM Native (`ocean/retro/`)
 
 Zero-ROM-required pure-C / CUDA retro console suite (`sizeof(CRetroState) = 336 bytes`) implementing authentic mechanics for **4 iconic NES/Game Boy RL benchmarks + `"all"`**: `mario` (128-tile scrolling platformer with pipes, stomps, fireballs, Flagpole), `tetris` (10×20 bitboard 7-bag SRS Guideline Tetris with Hold & Hard Drop), `zelda` (3×3-room dungeon crawler with Sword/Beam, keys, Triforce boss), and `pokemon` (16×16 Kanto exploration + Gen-1 Type-Chart Gym Battles).
 
@@ -235,4 +239,42 @@ Zero-ROM-required pure-C / CUDA retro console suite (`sizeof(CRetroState) = 336 
 cp -r ocean/retro /path/to/PufferLib/ocean/ && cp config/retro.ini /path/to/PufferLib/config/
 bash build.sh retro puffer_retro_gpu --cu
 ./puffer_retro_gpu.gpu train --env.game=mario --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 18. Hardware NES Emulator — Ricoh 2A03 6502 + 2C02 PPU (`ocean/nes/`)
+
+True hardware-accurate pure-C / CUDA NES emulator (`sizeof(CNesState) = 6,704 bytes`, shared read-only `CNesRom` uploaded once to GPU global memory across all parallel consoles) executing genuine 6502 machine code:
+- **CPU**: Ricoh 2A03 (6502 binary-only ADC/SBC, exact `$6C` indirect JMP page-wrap bug, NMI/IRQ/RESET, idle-wait fast-forward).
+- **PPU & Bus**: 2C02 register I/O (`$2000–$2007` with exact delayed read buffer & latch), nametable H/V mirroring, 262-scanline NTSC timing with Sprite-0-Hit & VBlank NMI, `$4014` OAM DMA, `$4016` serial joypad shift register.
+- **Mappers**: iNES Mappers **0 (NROM)**, **1 (MMC1)**, **2 (UxROM)**, **3 (CNROM)**, and **4 (MMC3 incl. scanline IRQ)** — covers Super Mario Bros., Legend of Zelda, NES Tetris, Contra, Metroid, Super Mario Bros. 3, etc.
+- **Zero-ROM Out-of-the-Box**: Ships an original built-in assembled 6502 NES ROM when no external `.nes` path is given, plus RAM-watch reward/done profiles (`smb`, `zelda`, `tetris`, `generic`) when loading external ROMs via `--env.rom=/path/to/game.nes` or `NES_ROM_PATH`.
+
+```bash
+cp -r ocean/nes /path/to/PufferLib/ocean/ && cp config/nes.ini /path/to/PufferLib/config/
+bash build.sh nes puffer_nes_gpu --cu
+# Built-in assembled 6502 ROM:
+./puffer_nes_gpu.gpu train --vec.total_agents=16384 --train.horizon=32
+# Or any real external .nes ROM (not included):
+NES_ROM_PATH=/path/to/smb.nes ./puffer_nes_gpu.gpu train --env.profile=smb --vec.total_agents=16384
+```
+
+---
+
+## 19. Hardware Game Boy Emulator — Sharp SM83 (`ocean/gb/`)
+
+True hardware-accurate pure-C / CUDA Game Boy (DMG-01) emulator (`sizeof(CGbState) = 49,904 bytes`, shared read-only up to 2 MB `CGbRom` uploaded once to GPU global memory across all parallel consoles) executing genuine Sharp SM83 machine code:
+- **CPU**: Complete Sharp SM83 (all 256 base opcodes + all 256 `0xCB` bit/shift/rotate opcodes, exact `DAA`, `HALT` + HALT bug, `EI` 1-instruction delay, VBlank/STAT/Timer/Serial/Joypad interrupts, cycle-exact `HALT` fast-forward).
+- **Hardware & Bus**: 8 KB WRAM, 8 KB VRAM, 32 KB cartridge SRAM (4 × 8 KB banks), OAM + `$FF46` OAM DMA, HRAM, `$FF00` active-low joypad matrix, DIV/TIMA/TMA/TAC timer with overflow IRQ, 154-scanline × 456-dot PPU timing (LY/LYC/STAT/VBlank).
+- **Cartridge MBCs**: **ROM-only**, **MBC1**, **MBC2**, **MBC3 (incl. RTC)**, and **MBC5** — covers Pokemon Red/Blue/Yellow/Gold/Silver, Game Boy Tetris, Super Mario Land, Zelda: Link's Awakening, etc.
+- **Zero-ROM Out-of-the-Box**: Ships an original built-in assembled SM83 `.gb` ROM when no external `.gb` path is given, plus exact WRAM reward/exploration profiles (`pokemon_red` with `$D35E` map / `$D361-$D362` coords / `$D356` badges / `$D163` party + 2048-bit coordinate novelty bitset, `gb_tetris`, `mario_land`, `generic`) via `--env.rom=/path/to/pokemon_red.gb` or `GB_ROM_PATH`.
+
+```bash
+cp -r ocean/gb /path/to/PufferLib/ocean/ && cp config/gb.ini /path/to/PufferLib/config/
+bash build.sh gb puffer_gb_gpu --cu
+# Built-in assembled SM83 ROM:
+./puffer_gb_gpu.gpu train --vec.total_agents=8192 --train.horizon=32
+# Or any real external .gb ROM (not included):
+GB_ROM_PATH=/path/to/pokemon_red.gb ./puffer_gb_gpu.gpu train --env.profile=pokemon_red --vec.total_agents=8192
 ```
