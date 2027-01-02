@@ -52,8 +52,12 @@ High-performance pure-C / CUDA / PTX / CUTLASS rewrites of Python-bottlenecked R
 | **[Wildfire Spread & Aerial Dispatch](ocean/wildfire/)** | **4** fronts (`forest_front`, `wind_shift`, `crown_ember`, `dual_ignition`) + `"all"` | Rothermel wind spread vs aerial tanker 12/12 save + 5/5 byte-exact (`errors=0`) | **48.3M–53.2M** | **8.4M** (`N=16384`, 34-action masked, 76.5%–80.2% win) |
 | **[6-DOF Orbital Rendezvous & Docking](ocean/orbital/)** | **4** missions (`cw_dock`, `debris_dodge`, `tumble_capture`, `fuel_optimal`) + `"all"` | Clohessy–Wiltshire PD dock (`47t`, `93.6%` fuel) + 5/5 FP32 parity (`max_rew<=2.7e-6`) | **272.2M–329.1M** | **12.7M** (`N=16384`, 6D continuous) |
 | **[Hardware PC Engine / TG-16 (HuC6280)](ocean/pce/)** | Real `.pce` HuCard ROMs (up to 1 MB) + built-in HuC6280 ROM (`bonk`, `rygar`, `bomberman`, `generic`) | HuC6280 `TAM`/`TMA`/`TII`/`SXY`/`ST0-2` + VDC VRAM + IRQ1 + 64-console byte-exact (`errors=0`) | **1.38M–1.90M** (5.52M–7.59M PCE FPS) | **1.9M** (7.6M PCE FPS, `N=4096`, 99.8% win) |
+| **[5G/6G MIMO OpenRAN Wireless](ocean/wireless/)** | **4** modes (`embb_throughput`, `urllc_latency`, `interference_jam`, `green_ran`) + `"all"` | Shannon SINR + URLLC 0-drop Max-C/I win (`535` pkts) + 5/5 byte-exact (`errors=0`) | **130.9M–136.1M** | **10.2M** (`N=16384`, 33-action masked) |
+| **[Smart Building HVAC & Microgrid](ocean/hvac/)** | **4** climates (`summer_peak`, `solar_microgrid`, `heatwave_dr`, `multi_season`) + `"all"` | 4-zone RC thermal + ToU BESS 96/96 comfort (`$14.66`) + 5/5 FP32 parity (`max_rew<=1.9e-6`) | **119.8M–132.6M** | **12.6M** (`N=16384`, 6D continuous) |
+| **[Combinatorial Spectrum & RTB Auction](ocean/auction/)** | **4** markets (`first_price_rtb`, `spectrum_combo`, `vickrey_budget`, `adversarial_sniper`) + `"all"` | Winner's curse (`-$266`) vs 80%-shade+synergy (`+$194`) + 5/5 byte-exact (`errors=0`) | **69.0M–71.0M** | **10.5M** (`N=16384`, 25-action masked) |
+| **[Hardware Bandai WonderSwan (V30MZ x86)](ocean/wonderswan/)** | Real `.ws`/`.wsc` ROMs (up to 1 MB) + built-in 16-bit x86 ROM (`gunpey`, `ff1_ws`, `klonoa`, `generic`) | NEC V30MZ 16-bit x86 `LOOP`/`MUL`/`SHL`/`REP MOVSW` + `$B5` keypad + `INT 0x0E` + byte-exact (`errors=0`) | **1.83M** (7.31M WS FPS) | **1.2M** (4.8M WS FPS, `N=4096`, 100.0% win) |
 
-> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, `snes`, `genesis`, `sms`, and `pce` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816, Motorola 68000, Zilog Z80, Hudson HuC6280) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc`/`.md`/`.gen`/`.sms`/`.gg`/`.pce` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, `snes`, `genesis`, `sms`, and `pce` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 38 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
+> **Hardware Emulators vs Native C/CUDA Suites:** `ale`, `nes`, `gb`, `gba`, `snes`, `genesis`, `sms`, `pce`, and `wonderswan` execute genuine console machine code (6507, Ricoh 2A03 6502, Sharp SM83 DMG/CGB, ARM7TDMI ARM+Thumb, WDC 65C816, Motorola 68000, Zilog Z80, Hudson HuC6280, NEC V30MZ 16-bit x86) from real user-supplied `.bin`/`.nes`/`.gb`/`.gbc`/`.gba`/`.sfc`/`.smc`/`.md`/`.gen`/`.sms`/`.gg`/`.pce`/`.ws`/`.wsc` ROMs (with built-in original assembled test ROMs for `nes`, `gb`, `gba`, `snes`, `genesis`, `sms`, `pce`, and `wonderswan` so CI and quickstart work out-of-the-box without copyrighted ROMs). The other 41 suites are native zero-Python C/CUDA/PTX/CUTLASS RL environments.
 
 Benchmarks measured on a single **NVIDIA GeForce RTX 3080 Ti (12 GB, `sm_86`)** + AMD Ryzen 5 5500 (6C/12T).
 
@@ -648,4 +652,55 @@ True hardware-accurate pure-C / CUDA PC Engine / TurboGrafx-16 emulator (`sizeof
 cp -r ocean/pce /path/to/PufferLib/ocean/ && cp config/pce.ini /path/to/PufferLib/config/
 bash build.sh pce puffer_pce_gpu --cu
 ./puffer_pce_gpu.gpu train --vec.total_agents=4096 --train.horizon=32
+```
+
+---
+
+## 47. 5G/6G MIMO OpenRAN Wireless Spectrum & Beamforming Scheduler (`ocean/wireless/`)
+
+Pure-C / CUDA 5G NR / OpenRAN radio resource management simulator (`sizeof(CWirState) = 112 bytes`) scheduling 8 Mobile UEs (2 strict-deadline URLLC + 6 eMBB) across 4 orthogonal Physical Resource Blocks (PRBs) with time-correlated Markov Rayleigh fading, co-channel interference bursts, integer Shannon SINR throughput tables, 4 transmit power / beamforming-nulling modes, PRB sleep mode, and exact 33-action GPU legal action masking (`PUF_ENV_ACTION_MASK`): `embb_throughput`, `urllc_latency`, `interference_jam`, `green_ran` + `"all"`.
+
+```bash
+cp -r ocean/wireless /path/to/PufferLib/ocean/ && cp config/wireless.ini /path/to/PufferLib/config/
+bash build.sh wireless puffer_wireless_gpu --cu
+./puffer_wireless_gpu.gpu train --env.scenario=embb_throughput --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 48. Smart Building HVAC & Battery Microgrid Thermal Control (`ocean/hvac/`)
+
+Pure-C / CUDA continuous 4-zone building thermal & energy-management simulator (`sizeof(CHvcState) = 112 bytes`, CityLearn / EnergyPlus inspired) coupling RC-network inter-zone conduction, outdoor diurnal weather, solar PV cloud transients, Time-of-Use (ToU) electricity tariffs, peak demand ratchets, 40 kWh battery storage (BESS) dispatch, and indoor $\text{CO}_2$ economizer ventilation (`80` obs, `6D` continuous actions): `summer_peak`, `solar_microgrid`, `heatwave_dr`, `multi_season` + `"all"`.
+
+```bash
+cp -r ocean/hvac /path/to/PufferLib/ocean/ && cp config/hvac.ini /path/to/PufferLib/config/
+bash build.sh hvac puffer_hvac_gpu --cu
+./puffer_hvac_gpu.gpu train --env.scenario=summer_peak --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 49. Multi-Round Combinatorial Spectrum & RTB Ad-Auction Bidding (`ocean/auction/`)
+
+Pure-C / CUDA strategic multi-round auction engine (`sizeof(CAucState) = 96 bytes`) over 6 complementary spectrum / ad-slot bands with noisy common+private valuations (winner's curse), complementary pair synergies, 3 budget-constrained strategic rival bidders, dynamic reserve prices, jump-bidding intimidation, first-price vs Vickrey second-price clearing, and exact 25-action GPU legal action masking: `first_price_rtb`, `spectrum_combo`, `vickrey_budget`, `adversarial_sniper` + `"all"`.
+
+```bash
+cp -r ocean/auction /path/to/PufferLib/ocean/ && cp config/auction.ini /path/to/PufferLib/config/
+bash build.sh auction puffer_auction_gpu --cu
+./puffer_auction_gpu.gpu train --env.scenario=first_price_rtb --vec.total_agents=16384 --train.horizon=32
+```
+
+---
+
+## 50. Hardware Bandai WonderSwan / WSC Emulator — NEC V30MZ 16-bit x86 (`ocean/wonderswan/`)
+
+True hardware-accurate pure-C / CUDA Bandai WonderSwan & WonderSwan Color emulator (`sizeof(CWsState) = 69,968 bytes`, shared read-only up to **1 MB** `CWsRom` uploaded once to GPU global memory across all parallel consoles) executing genuine 16-bit x86 / 80186 machine code:
+- **CPU**: Complete practical **NEC V30MZ (16-bit x86 / 80186)** (`AX/BX/CX/DX/SP/BP/SI/DI`, `CS/DS/ES/SS`, `IP`, `FLAGS`, full 16-bit `ModR/M` EA decoder + segment overrides, full 8/16-bit ALU, `MUL`/`IMUL`/`DIV`/`IDIV`, shifts/rotates, `PUSHA`/`POPA`, `LOOP`/`Jcc`/`CALL`/`RET`/`IRET`/`INT`, `REP MOVSB/MOVSW/STOSB/STOSW`, `IN`/`OUT`, and `HLT` VBlank fast-forward).
+- **Hardware & Bus**: 64 KB Internal RAM (IVT, WRAM, Tile VRAM `$2000-$3FFF`, Screen Maps, Sprite Table), 4 KB Cart SRAM, ROM bank ports (`$C0/$C2/$C3`), Hardware GDMA (`$40-$48`), Interrupt Controller (`$B0/$B2/$B4/$B6` VBlank + Line Compare), and active-high `$B5` keypad matrix (`X1-X4`, `Y1-Y4`, `A`, `B`, `Start`).
+- **Zero-ROM Out-of-the-Box**: Ships an original built-in assembled 16-bit x86 WonderSwan cartridge (`FFFF:0000` reset vector + `REP STOSW`/`REP MOVSW` + IVT `INT 0x0E` VBlank ISR + `$B5` keypad speedrun loop), plus external `.ws`/`.wsc` ROM loader (`--env.rom=/path/to/game.wsc` or `WS_ROM_PATH`) and profiles (`gunpey`, `ff1_ws`, `klonoa`, `generic`).
+
+```bash
+cp -r ocean/wonderswan /path/to/PufferLib/ocean/ && cp config/wonderswan.ini /path/to/PufferLib/config/
+bash build.sh wonderswan puffer_wonderswan_gpu --cu
+./puffer_wonderswan_gpu.gpu train --vec.total_agents=4096 --train.horizon=32
 ```
