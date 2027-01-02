@@ -78,5 +78,15 @@ void puf_init(Env*, Dict*) {}
 void puf_reset(Env*) { uint32_t seed = 30000u + (g_ws_gpu.reset_seq++) * 1000003u; gpu_ws_reset_kernel<<<cws_gpu_grid(g_ws_gpu.n), CWS_GPU_BLOCK, 0, g_ws_gpu.stream>>>(g_ws_gpu.envs, g_ws_gpu.d_rom, g_ws_gpu.observations, g_ws_gpu.rewards, g_ws_gpu.terminals, g_ws_gpu.n, seed, g_ws_gpu.profile_id); }
 void puf_step(Env*) { gpu_ws_step_kernel<<<cws_gpu_grid(g_ws_gpu.n), CWS_GPU_BLOCK, 0, g_ws_gpu.stream>>>(g_ws_gpu.envs, g_ws_gpu.d_rom, g_ws_gpu.observations, g_ws_gpu.actions, g_ws_gpu.rewards, g_ws_gpu.terminals, g_ws_gpu.n, g_ws_gpu.profile_id); }
 void puf_close(Env*) { if (g_ws_gpu.envs) { cudaFree(g_ws_gpu.envs); g_ws_gpu.envs = NULL; } if (g_ws_gpu.d_rom) { cudaFree(g_ws_gpu.d_rom); g_ws_gpu.d_rom = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+void puf_render(Env*) {
+    if (!g_ws_gpu.envs || g_ws_gpu.n < 1) return;
+    if (g_ws_gpu.stream) cudaStreamSynchronize(g_ws_gpu.stream);
+    static CWsRom* s_rom = NULL;
+    if (!s_rom && g_ws_gpu.d_rom) { s_rom = (CWsRom*)malloc(sizeof(CWsRom)); cudaMemcpy(s_rom, g_ws_gpu.d_rom, sizeof(CWsRom), cudaMemcpyDeviceToHost); }
+    Env* h = (Env*)malloc(sizeof(Env)); if (!h) return;
+    cudaMemcpy(h, g_ws_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost);
+    cws_render_state(&h->state, s_rom);
+    free(h);
+}
 #endif

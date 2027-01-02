@@ -72,5 +72,16 @@ void puf_init(Env*, Dict*) {}
 void puf_reset(Env*) { uint32_t seed = 16000u + (g_k8s_gpu.reset_seq++) * 1000003u; gpu_k8s_reset_kernel<<<ck8s_gpu_grid(g_k8s_gpu.n), CK8S_GPU_BLOCK, 0, g_k8s_gpu.stream>>>(g_k8s_gpu.envs, g_k8s_gpu.observations, g_k8s_gpu.action_mask, g_k8s_gpu.rewards, g_k8s_gpu.terminals, g_k8s_gpu.n, g_k8s_gpu.scen_id, seed); }
 void puf_step(Env*) { gpu_k8s_step_kernel<<<ck8s_gpu_grid(g_k8s_gpu.n), CK8S_GPU_BLOCK, 0, g_k8s_gpu.stream>>>(g_k8s_gpu.envs, g_k8s_gpu.observations, g_k8s_gpu.action_mask, g_k8s_gpu.actions, g_k8s_gpu.rewards, g_k8s_gpu.terminals, g_k8s_gpu.n, g_k8s_gpu.scen_id); }
 void puf_close(Env*) { if (g_k8s_gpu.envs) { cudaFree(g_k8s_gpu.envs); g_k8s_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_k8s_gpu.envs) return;
+    cudaStreamSynchronize(g_k8s_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_k8s_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        ck8s_render_state(&h->state);
+    }
+    free(h);
+}
 #endif

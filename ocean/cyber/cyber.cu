@@ -99,5 +99,16 @@ void puf_step(Env*) {
         g_cyb_gpu.envs, g_cyb_gpu.observations, g_cyb_gpu.action_mask, g_cyb_gpu.actions, g_cyb_gpu.rewards, g_cyb_gpu.terminals, g_cyb_gpu.n, g_cyb_gpu.scen_id);
 }
 void puf_close(Env*) { if (g_cyb_gpu.envs) { cudaFree(g_cyb_gpu.envs); g_cyb_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_cyb_gpu.envs) return;
+    cudaStreamSynchronize(g_cyb_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_cyb_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        ccyb_render_state(&h->state);
+    }
+    free(h);
+}
 #endif

@@ -179,6 +179,16 @@ void puf_close(Env*) {
     if (g_gba_gpu.d_rom) { cudaFree(g_gba_gpu.d_rom); g_gba_gpu.d_rom = NULL; }
 }
 
-void puf_render(Env*) {}
+#include "render.h"
+void puf_render(Env*) {
+    if (!g_gba_gpu.envs || g_gba_gpu.n < 1) return;
+    if (g_gba_gpu.stream) cudaStreamSynchronize(g_gba_gpu.stream);
+    static CGbaRom* s_rom = NULL;
+    if (!s_rom && g_gba_gpu.d_rom) { s_rom = (CGbaRom*)malloc(sizeof(CGbaRom)); cudaMemcpy(s_rom, g_gba_gpu.d_rom, sizeof(CGbaRom), cudaMemcpyDeviceToHost); }
+    Env* h = (Env*)malloc(sizeof(Env)); if (!h) return;
+    cudaMemcpy(h, g_gba_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost);
+    cgba_render_state(&h->state, s_rom);
+    free(h);
+}
 
 #endif /* PUFFER_GBA_GPU_CU */

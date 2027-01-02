@@ -180,6 +180,16 @@ void puf_close(Env*) {
     if (g_nes_gpu.d_rom) { cudaFree(g_nes_gpu.d_rom); g_nes_gpu.d_rom = NULL; }
 }
 
-void puf_render(Env*) {}
+#include "render.h"
+void puf_render(Env*) {
+    if (!g_nes_gpu.envs || g_nes_gpu.n < 1) return;
+    if (g_nes_gpu.stream) cudaStreamSynchronize(g_nes_gpu.stream);
+    static CNesRom* s_rom = NULL;
+    if (!s_rom && g_nes_gpu.d_rom) { s_rom = (CNesRom*)malloc(sizeof(CNesRom)); cudaMemcpy(s_rom, g_nes_gpu.d_rom, sizeof(CNesRom), cudaMemcpyDeviceToHost); }
+    Env* h = (Env*)malloc(sizeof(Env)); if (!h) return;
+    cudaMemcpy(h, g_nes_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost);
+    cnes_render_state(&h->state, s_rom);
+    free(h);
+}
 
 #endif /* PUFFER_NES_GPU_CU */

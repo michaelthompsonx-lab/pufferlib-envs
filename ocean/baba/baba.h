@@ -104,8 +104,10 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "n", log->n);
 }
 
+#include "render.h"
+
 void puf_render(Env* env) {
-    (void)env;
+    cb_render_state(&env->state);
 }
 
 void puf_close(Env* env) {

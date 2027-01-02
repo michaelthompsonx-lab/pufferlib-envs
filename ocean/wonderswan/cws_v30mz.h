@@ -231,16 +231,16 @@ static CWS_HD inline CWsEA cws_decode_ea(CWsState* st, const CWsRom* rom, uint8_
     return ea;
 }
 
-static CWS_HD inline uint8_t cws_ea_read8(const CWsState* st, const CWsRom* rom, const CWsEA& ea) {
+static CWS_HD inline uint8_t cws_ea_read8(const CWsState* st, const CWsRom* rom, CWsEA ea) {
     return ea.is_reg ? cws_get_r8(st, ea.reg_idx) : cws_mem_read8(st, rom, ea.phys_addr);
 }
-static CWS_HD inline void cws_ea_write8(CWsState* st, const CWsEA& ea, uint8_t v) {
+static CWS_HD inline void cws_ea_write8(CWsState* st, CWsEA ea, uint8_t v) {
     if (ea.is_reg) cws_set_r8(st, ea.reg_idx, v); else cws_mem_write8(st, ea.phys_addr, v);
 }
-static CWS_HD inline uint16_t cws_ea_read16(const CWsState* st, const CWsRom* rom, const CWsEA& ea) {
+static CWS_HD inline uint16_t cws_ea_read16(const CWsState* st, const CWsRom* rom, CWsEA ea) {
     return ea.is_reg ? st->regs[ea.reg_idx] : cws_mem_read16(st, rom, ea.phys_addr);
 }
-static CWS_HD inline void cws_ea_write16(CWsState* st, const CWsEA& ea, uint16_t v) {
+static CWS_HD inline void cws_ea_write16(CWsState* st, CWsEA ea, uint16_t v) {
     if (ea.is_reg) st->regs[ea.reg_idx] = v; else cws_mem_write16(st, ea.phys_addr, v);
 }
 

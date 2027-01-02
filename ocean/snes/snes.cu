@@ -179,6 +179,16 @@ void puf_close(Env*) {
     if (g_snes_gpu.d_rom) { cudaFree(g_snes_gpu.d_rom); g_snes_gpu.d_rom = NULL; }
 }
 
-void puf_render(Env*) {}
+#include "render.h"
+void puf_render(Env*) {
+    if (!g_snes_gpu.envs || g_snes_gpu.n < 1) return;
+    if (g_snes_gpu.stream) cudaStreamSynchronize(g_snes_gpu.stream);
+    static CSnesRom* s_rom = NULL;
+    if (!s_rom && g_snes_gpu.d_rom) { s_rom = (CSnesRom*)malloc(sizeof(CSnesRom)); cudaMemcpy(s_rom, g_snes_gpu.d_rom, sizeof(CSnesRom), cudaMemcpyDeviceToHost); }
+    Env* h = (Env*)malloc(sizeof(Env)); if (!h) return;
+    cudaMemcpy(h, g_snes_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost);
+    csnes_render_state(&h->state, s_rom);
+    free(h);
+}
 
 #endif /* PUFFER_SNES_GPU_CU */

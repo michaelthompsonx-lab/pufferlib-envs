@@ -59,5 +59,16 @@ void puf_init(Env*, Dict*) {}
 void puf_reset(Env*) { uint32_t seed = 8000u + (g_lob_gpu.reset_seq++) * 1000003u; gpu_lob_reset_kernel<<<clob_gpu_grid(g_lob_gpu.n), CLOB_GPU_BLOCK, 0, g_lob_gpu.stream>>>(g_lob_gpu.envs, g_lob_gpu.observations, g_lob_gpu.rewards, g_lob_gpu.terminals, g_lob_gpu.n, g_lob_gpu.scen_id, seed); }
 void puf_step(Env*) { gpu_lob_step_kernel<<<clob_gpu_grid(g_lob_gpu.n), CLOB_GPU_BLOCK, 0, g_lob_gpu.stream>>>(g_lob_gpu.envs, g_lob_gpu.observations, g_lob_gpu.actions, g_lob_gpu.rewards, g_lob_gpu.terminals, g_lob_gpu.n, g_lob_gpu.scen_id); }
 void puf_close(Env*) { if (g_lob_gpu.envs) { cudaFree(g_lob_gpu.envs); g_lob_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_lob_gpu.envs) return;
+    cudaStreamSynchronize(g_lob_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_lob_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        clob_render_state(&h->state);
+    }
+    free(h);
+}
 #endif

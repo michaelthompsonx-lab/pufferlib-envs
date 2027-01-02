@@ -154,6 +154,17 @@ void puf_step(Env*) {
 }
 
 void puf_close(Env*) { if (g_d1_gpu.envs) { cudaFree(g_d1_gpu.envs); g_d1_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_d1_gpu.envs) return;
+    cudaStreamSynchronize(g_d1_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_d1_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        cd1_render_state(&h->state);
+    }
+    free(h);
+}
 
 #endif /* PUFFER_DOTA1V1_GPU_CU */

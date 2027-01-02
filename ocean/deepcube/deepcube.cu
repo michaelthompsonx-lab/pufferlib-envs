@@ -153,6 +153,17 @@ void puf_step(Env*) {
 }
 
 void puf_close(Env*) { if (g_cd_gpu.envs) { cudaFree(g_cd_gpu.envs); g_cd_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_cd_gpu.envs) return;
+    cudaStreamSynchronize(g_cd_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_cd_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        cd_render_state(&h->state);
+    }
+    free(h);
+}
 
 #endif /* PUFFER_DEEPCUBE_GPU_CU */

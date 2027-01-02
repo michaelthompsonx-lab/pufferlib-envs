@@ -99,5 +99,16 @@ void puf_step(Env*) {
         g_g2o_gpu.envs, g_g2o_gpu.observations, g_g2o_gpu.action_mask, g_g2o_gpu.actions, g_g2o_gpu.rewards, g_g2o_gpu.terminals, g_g2o_gpu.n, g_g2o_gpu.scen_id);
 }
 void puf_close(Env*) { if (g_g2o_gpu.envs) { cudaFree(g_g2o_gpu.envs); g_g2o_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_g2o_gpu.envs) return;
+    cudaStreamSynchronize(g_g2o_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_g2o_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        cg2o_render_state(&h->state);
+    }
+    free(h);
+}
 #endif

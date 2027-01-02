@@ -113,5 +113,7 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "n", log->n);
 }
 
-void puf_render(Env* env) { (void)env; }
+#include "render.h"
+
+void puf_render(Env* env) { cf_render_state(&env->state); }
 void puf_close(Env* env) { (void)env; }

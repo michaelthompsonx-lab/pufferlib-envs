@@ -80,5 +80,15 @@ void puf_init(Env*, Dict*) {}
 void puf_reset(Env*) { uint32_t seed = 18000u + (g_gen_gpu.reset_seq++) * 1000003u; gpu_gen_reset_kernel<<<cgen_gpu_grid(g_gen_gpu.n), CGEN_GPU_BLOCK, 0, g_gen_gpu.stream>>>(g_gen_gpu.envs, g_gen_gpu.d_rom, g_gen_gpu.observations, g_gen_gpu.rewards, g_gen_gpu.terminals, g_gen_gpu.n, seed, g_gen_gpu.profile_id); }
 void puf_step(Env*) { gpu_gen_step_kernel<<<cgen_gpu_grid(g_gen_gpu.n), CGEN_GPU_BLOCK, 0, g_gen_gpu.stream>>>(g_gen_gpu.envs, g_gen_gpu.d_rom, g_gen_gpu.observations, g_gen_gpu.actions, g_gen_gpu.rewards, g_gen_gpu.terminals, g_gen_gpu.n, g_gen_gpu.profile_id); }
 void puf_close(Env*) { if (g_gen_gpu.envs) { cudaFree(g_gen_gpu.envs); g_gen_gpu.envs = NULL; } if (g_gen_gpu.d_rom) { cudaFree(g_gen_gpu.d_rom); g_gen_gpu.d_rom = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+void puf_render(Env*) {
+    if (!g_gen_gpu.envs || g_gen_gpu.n < 1) return;
+    if (g_gen_gpu.stream) cudaStreamSynchronize(g_gen_gpu.stream);
+    static CGenRom* s_rom = NULL;
+    if (!s_rom && g_gen_gpu.d_rom) { s_rom = (CGenRom*)malloc(sizeof(CGenRom)); cudaMemcpy(s_rom, g_gen_gpu.d_rom, sizeof(CGenRom), cudaMemcpyDeviceToHost); }
+    Env* h = (Env*)malloc(sizeof(Env)); if (!h) return;
+    cudaMemcpy(h, g_gen_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost);
+    cgen_render_state(&h->state, s_rom);
+    free(h);
+}
 #endif

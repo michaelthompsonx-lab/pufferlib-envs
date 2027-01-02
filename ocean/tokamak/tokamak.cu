@@ -63,5 +63,16 @@ void puf_init(Env*, Dict*) {}
 void puf_reset(Env*) { uint32_t seed = 21000u + (g_tok_gpu.reset_seq++) * 1000003u; gpu_tok_reset_kernel<<<ctok_gpu_grid(g_tok_gpu.n), CTOK_GPU_BLOCK, 0, g_tok_gpu.stream>>>(g_tok_gpu.envs, g_tok_gpu.observations, g_tok_gpu.rewards, g_tok_gpu.terminals, g_tok_gpu.n, g_tok_gpu.scen_id, seed); }
 void puf_step(Env*) { gpu_tok_step_kernel<<<ctok_gpu_grid(g_tok_gpu.n), CTOK_GPU_BLOCK, 0, g_tok_gpu.stream>>>(g_tok_gpu.envs, g_tok_gpu.observations, g_tok_gpu.actions, g_tok_gpu.rewards, g_tok_gpu.terminals, g_tok_gpu.n, g_tok_gpu.scen_id); }
 void puf_close(Env*) { if (g_tok_gpu.envs) { cudaFree(g_tok_gpu.envs); g_tok_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_tok_gpu.envs) return;
+    cudaStreamSynchronize(g_tok_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_tok_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        ctok_render_state(&h->state);
+    }
+    free(h);
+}
 #endif

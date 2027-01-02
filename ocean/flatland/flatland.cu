@@ -192,6 +192,17 @@ void puf_close(Env*) {
     if (g_cf_gpu.envs) { cudaFree(g_cf_gpu.envs); g_cf_gpu.envs = NULL; }
 }
 
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_cf_gpu.envs) return;
+    cudaStreamSynchronize(g_cf_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_cf_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        cf_render_state(&h->state);
+    }
+    free(h);
+}
 
 #endif /* PUFFER_FLATLAND_GPU_CU */

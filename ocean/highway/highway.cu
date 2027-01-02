@@ -141,6 +141,17 @@ void puf_step(Env*) {
 }
 
 void puf_close(Env*) { if (g_hw_gpu.envs) { cudaFree(g_hw_gpu.envs); g_hw_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_hw_gpu.envs) return;
+    cudaStreamSynchronize(g_hw_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_hw_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        chw_render_state(&h->state);
+    }
+    free(h);
+}
 
 #endif /* PUFFER_HIGHWAY_GPU_CU */

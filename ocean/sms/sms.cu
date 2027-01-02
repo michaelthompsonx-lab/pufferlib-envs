@@ -79,5 +79,15 @@ void puf_init(Env*, Dict*) {}
 void puf_reset(Env*) { uint32_t seed = 22000u + (g_sms_gpu.reset_seq++) * 1000003u; gpu_sms_reset_kernel<<<csms_gpu_grid(g_sms_gpu.n), CSMS_GPU_BLOCK, 0, g_sms_gpu.stream>>>(g_sms_gpu.envs, g_sms_gpu.d_rom, g_sms_gpu.observations, g_sms_gpu.rewards, g_sms_gpu.terminals, g_sms_gpu.n, seed, g_sms_gpu.profile_id); }
 void puf_step(Env*) { gpu_sms_step_kernel<<<csms_gpu_grid(g_sms_gpu.n), CSMS_GPU_BLOCK, 0, g_sms_gpu.stream>>>(g_sms_gpu.envs, g_sms_gpu.d_rom, g_sms_gpu.observations, g_sms_gpu.actions, g_sms_gpu.rewards, g_sms_gpu.terminals, g_sms_gpu.n, g_sms_gpu.profile_id); }
 void puf_close(Env*) { if (g_sms_gpu.envs) { cudaFree(g_sms_gpu.envs); g_sms_gpu.envs = NULL; } if (g_sms_gpu.d_rom) { cudaFree(g_sms_gpu.d_rom); g_sms_gpu.d_rom = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+void puf_render(Env*) {
+    if (!g_sms_gpu.envs || g_sms_gpu.n < 1) return;
+    if (g_sms_gpu.stream) cudaStreamSynchronize(g_sms_gpu.stream);
+    static CSmsRom* s_rom = NULL;
+    if (!s_rom && g_sms_gpu.d_rom) { s_rom = (CSmsRom*)malloc(sizeof(CSmsRom)); cudaMemcpy(s_rom, g_sms_gpu.d_rom, sizeof(CSmsRom), cudaMemcpyDeviceToHost); }
+    Env* h = (Env*)malloc(sizeof(Env)); if (!h) return;
+    cudaMemcpy(h, g_sms_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost);
+    csms_render_state(&h->state, s_rom);
+    free(h);
+}
 #endif

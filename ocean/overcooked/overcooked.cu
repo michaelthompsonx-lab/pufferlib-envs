@@ -141,6 +141,17 @@ void puf_step(Env*) {
 }
 
 void puf_close(Env*) { if (g_co_gpu.envs) { cudaFree(g_co_gpu.envs); g_co_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_co_gpu.envs) return;
+    cudaStreamSynchronize(g_co_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_co_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        co_render_state(&h->state);
+    }
+    free(h);
+}
 
 #endif /* PUFFER_OVERCOOKED_GPU_CU */

@@ -78,5 +78,15 @@ void puf_init(Env*, Dict*) {}
 void puf_reset(Env*) { uint32_t seed = 26000u + (g_pce_gpu.reset_seq++) * 1000003u; gpu_pce_reset_kernel<<<cpce_gpu_grid(g_pce_gpu.n), CPCE_GPU_BLOCK, 0, g_pce_gpu.stream>>>(g_pce_gpu.envs, g_pce_gpu.d_rom, g_pce_gpu.observations, g_pce_gpu.rewards, g_pce_gpu.terminals, g_pce_gpu.n, seed, g_pce_gpu.profile_id); }
 void puf_step(Env*) { gpu_pce_step_kernel<<<cpce_gpu_grid(g_pce_gpu.n), CPCE_GPU_BLOCK, 0, g_pce_gpu.stream>>>(g_pce_gpu.envs, g_pce_gpu.d_rom, g_pce_gpu.observations, g_pce_gpu.actions, g_pce_gpu.rewards, g_pce_gpu.terminals, g_pce_gpu.n, g_pce_gpu.profile_id); }
 void puf_close(Env*) { if (g_pce_gpu.envs) { cudaFree(g_pce_gpu.envs); g_pce_gpu.envs = NULL; } if (g_pce_gpu.d_rom) { cudaFree(g_pce_gpu.d_rom); g_pce_gpu.d_rom = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+void puf_render(Env*) {
+    if (!g_pce_gpu.envs || g_pce_gpu.n < 1) return;
+    if (g_pce_gpu.stream) cudaStreamSynchronize(g_pce_gpu.stream);
+    static CPceRom* s_rom = NULL;
+    if (!s_rom && g_pce_gpu.d_rom) { s_rom = (CPceRom*)malloc(sizeof(CPceRom)); cudaMemcpy(s_rom, g_pce_gpu.d_rom, sizeof(CPceRom), cudaMemcpyDeviceToHost); }
+    Env* h = (Env*)malloc(sizeof(Env)); if (!h) return;
+    cudaMemcpy(h, g_pce_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost);
+    cpce_render_state(&h->state, s_rom);
+    free(h);
+}
 #endif

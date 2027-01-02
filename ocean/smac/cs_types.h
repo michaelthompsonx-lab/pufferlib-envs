@@ -105,18 +105,20 @@ typedef struct {
 
 CS_HD CSUnitStats cs_unit_stats(uint8_t type) {
     /* Exact SMACv2 balance parameters */
+    CSUnitStats s;
     switch (type) {
-        case CS_U_MARINE:    return {  45.f,   0.f, 0.f,  6.f,  0.f, 6.0f, 0.85f, 0.0f,  5, 0, 0, 0 };
-        case CS_U_MARAUDER:  return { 125.f,   0.f, 1.f, 10.f, 10.f, 6.0f, 0.85f, 0.0f,  9, 1, 0, 0 };
-        case CS_U_MEDIVAC:   return { 150.f,   0.f, 1.f,  6.f,  0.f, 4.5f, 1.05f, 0.0f,  2, 1, 1, 0 };
-        case CS_U_STALKER:   return {  80.f,  80.f, 1.f, 13.f,  5.f, 6.0f, 1.05f, 0.0f,  9, 1, 0, 0 };
-        case CS_U_ZEALOT:    return { 100.f,  50.f, 1.f, 16.f,  0.f, 1.4f, 0.90f, 0.0f,  7, 0, 0, 0 };
-        case CS_U_COLOSSUS:  return { 200.f, 150.f, 1.f, 20.f,  0.f, 7.0f, 0.70f, 1.8f, 11, 1, 0, 0 };
-        case CS_U_ZERGLING:  return {  35.f,   0.f, 0.f,  5.f,  0.f, 1.3f, 1.25f, 0.0f,  4, 0, 0, 0 };
-        case CS_U_BANELING:  return {  30.f,   0.f, 0.f, 20.f,  0.f, 1.5f, 1.15f, 2.2f,  1, 0, 0, 1 };
-        case CS_U_HYDRALISK: return {  80.f,   0.f, 0.f, 12.f,  0.f, 5.5f, 0.85f, 0.0f,  5, 0, 0, 0 };
-        default:             return {  45.f,   0.f, 0.f,  6.f,  0.f, 6.0f, 0.85f, 0.0f,  5, 0, 0, 0 };
+        case CS_U_MARINE:    { CSUnitStats t = {  45.f,   0.f, 0.f,  6.f,  0.f, 6.0f, 0.85f, 0.0f,  5, 0, 0, 0 }; s = t; break; }
+        case CS_U_MARAUDER:  { CSUnitStats t = { 125.f,   0.f, 1.f, 10.f, 10.f, 6.0f, 0.85f, 0.0f,  9, 1, 0, 0 }; s = t; break; }
+        case CS_U_MEDIVAC:   { CSUnitStats t = { 150.f,   0.f, 1.f,  6.f,  0.f, 4.5f, 1.05f, 0.0f,  2, 1, 1, 0 }; s = t; break; }
+        case CS_U_STALKER:   { CSUnitStats t = {  80.f,  80.f, 1.f, 13.f,  5.f, 6.0f, 1.05f, 0.0f,  9, 1, 0, 0 }; s = t; break; }
+        case CS_U_ZEALOT:    { CSUnitStats t = { 100.f,  50.f, 1.f, 16.f,  0.f, 1.4f, 0.90f, 0.0f,  7, 0, 0, 0 }; s = t; break; }
+        case CS_U_COLOSSUS:  { CSUnitStats t = { 200.f, 150.f, 1.f, 20.f,  0.f, 7.0f, 0.70f, 1.8f, 11, 1, 0, 0 }; s = t; break; }
+        case CS_U_ZERGLING:  { CSUnitStats t = {  35.f,   0.f, 0.f,  5.f,  0.f, 1.3f, 1.25f, 0.0f,  4, 0, 0, 0 }; s = t; break; }
+        case CS_U_BANELING:  { CSUnitStats t = {  30.f,   0.f, 0.f, 20.f,  0.f, 1.5f, 1.15f, 2.2f,  1, 0, 0, 1 }; s = t; break; }
+        case CS_U_HYDRALISK: { CSUnitStats t = {  80.f,   0.f, 0.f, 12.f,  0.f, 5.5f, 0.85f, 0.0f,  5, 0, 0, 0 }; s = t; break; }
+        default:             { CSUnitStats t = {  45.f,   0.f, 0.f,  6.f,  0.f, 6.0f, 0.85f, 0.0f,  5, 0, 0, 0 }; s = t; break; }
     }
+    return s;
 }
 
 CS_HD int cs_ctz32(uint32_t x) {

@@ -67,5 +67,16 @@ void puf_init(Env*, Dict*) {}
 void puf_reset(Env*) { uint32_t seed = 9000u + (g_qec_gpu.reset_seq++) * 1000003u; gpu_qec_reset_kernel<<<cqec_gpu_grid(g_qec_gpu.n), CQEC_GPU_BLOCK, 0, g_qec_gpu.stream>>>(g_qec_gpu.envs, g_qec_gpu.observations, g_qec_gpu.action_mask, g_qec_gpu.rewards, g_qec_gpu.terminals, g_qec_gpu.n, g_qec_gpu.scen_id, seed); }
 void puf_step(Env*) { gpu_qec_step_kernel<<<cqec_gpu_grid(g_qec_gpu.n), CQEC_GPU_BLOCK, 0, g_qec_gpu.stream>>>(g_qec_gpu.envs, g_qec_gpu.observations, g_qec_gpu.action_mask, g_qec_gpu.actions, g_qec_gpu.rewards, g_qec_gpu.terminals, g_qec_gpu.n, g_qec_gpu.scen_id); }
 void puf_close(Env*) { if (g_qec_gpu.envs) { cudaFree(g_qec_gpu.envs); g_qec_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_qec_gpu.envs) return;
+    cudaStreamSynchronize(g_qec_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_qec_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        cqec_render_state(&h->state);
+    }
+    free(h);
+}
 #endif

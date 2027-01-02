@@ -136,6 +136,17 @@ void puf_step(Env*) {
 }
 
 void puf_close(Env*) { if (g_arc_gpu.envs) { cudaFree(g_arc_gpu.envs); g_arc_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_arc_gpu.envs) return;
+    cudaStreamSynchronize(g_arc_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_arc_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        carc_render_state(&h->state);
+    }
+    free(h);
+}
 
 #endif /* PUFFER_ARC_GPU_CU */

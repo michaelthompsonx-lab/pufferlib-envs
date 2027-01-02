@@ -178,6 +178,17 @@ void puf_close(Env*) {
     }
 }
 
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_cb_gpu.envs) return;
+    cudaStreamSynchronize(g_cb_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_cb_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        cb_render_state(&h->state);
+    }
+    free(h);
+}
 
 #endif /* PUFFER_BABA_GPU_CU */

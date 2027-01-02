@@ -60,5 +60,7 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "perf", log->perf); dict_set(out, "score", log->score);
     dict_set(out, "episode_return", log->episode_return); dict_set(out, "episode_length", log->episode_length); dict_set(out, "n", log->n);
 }
-void puf_render(Env* env) { (void)env; }
+#include "render.h"
+
+void puf_render(Env* env) { csd_render_state(&env->state); }
 void puf_close(Env* env) { (void)env; }

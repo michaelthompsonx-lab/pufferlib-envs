@@ -67,5 +67,16 @@ void puf_init(Env*, Dict*) {}
 void puf_reset(Env*) { uint32_t seed = 11000u + (g_dip_gpu.reset_seq++) * 1000003u; gpu_dip_reset_kernel<<<cdip_gpu_grid(g_dip_gpu.n), CDIP_GPU_BLOCK, 0, g_dip_gpu.stream>>>(g_dip_gpu.envs, g_dip_gpu.observations, g_dip_gpu.action_mask, g_dip_gpu.rewards, g_dip_gpu.terminals, g_dip_gpu.n, g_dip_gpu.scen_id, seed); }
 void puf_step(Env*) { gpu_dip_step_kernel<<<cdip_gpu_grid(g_dip_gpu.n), CDIP_GPU_BLOCK, 0, g_dip_gpu.stream>>>(g_dip_gpu.envs, g_dip_gpu.observations, g_dip_gpu.action_mask, g_dip_gpu.actions, g_dip_gpu.rewards, g_dip_gpu.terminals, g_dip_gpu.n, g_dip_gpu.scen_id); }
 void puf_close(Env*) { if (g_dip_gpu.envs) { cudaFree(g_dip_gpu.envs); g_dip_gpu.envs = NULL; } }
-void puf_render(Env*) {}
+#include "render.h"
+
+void puf_render(Env*) {
+    if (!g_dip_gpu.envs) return;
+    cudaStreamSynchronize(g_dip_gpu.stream);
+    Env* h = (Env*)malloc(sizeof(Env));
+    if (!h) return;
+    if (cudaMemcpy(h, g_dip_gpu.envs, sizeof(Env), cudaMemcpyDeviceToHost) == cudaSuccess) {
+        cdip_render_state(&h->state);
+    }
+    free(h);
+}
 #endif
